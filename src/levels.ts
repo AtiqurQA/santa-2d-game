@@ -1,0 +1,279 @@
+import { GROUND_TOP } from "./config";
+import type { SongId } from "./audio";
+
+export interface Theme {
+  skyTop: string;
+  skyBottom: string;
+  stars: boolean;
+  aurora: boolean;
+  mountainTint: number;
+  treeTint: number;
+  pitColor: number;
+  /** Texture keys placed along the flat stretches, cycled in order. */
+  decor: string[];
+}
+
+/**
+ * Levels are built from chunks so every jump stays within the elf's reach.
+ * At the default run speeds a full jump clears about 210–265px.
+ */
+export type Chunk =
+  | { kind: "run"; length: number; gifts?: number }
+  | { kind: "gap"; width: number }
+  | { kind: "spikes"; count: number }
+  | { kind: "steps" }
+  | { kind: "island"; width: number }
+  | { kind: "high"; length: number; gifts: number };
+
+export interface LevelDef {
+  name: string;
+  runSpeed: number;
+  song: SongId;
+  theme: Theme;
+  chunks: Chunk[];
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+}
+
+export interface BuiltLevel {
+  width: number;
+  goalX: number;
+  ground: { x: number; w: number }[];
+  platforms: Rect[];
+  spikes: number[];
+  gifts: { x: number; y: number }[];
+  decor: { x: number; key: string }[];
+}
+
+const SPIKE_WIDTH = 32;
+const SPIKE_PADDING = 160;
+const GIFT_GROUND_Y = GROUND_TOP - 22;
+const GIFT_AIR_Y = GROUND_TOP - 115;
+const GIFT_PEAK_Y = GROUND_TOP - 150;
+
+export const LEVELS: LevelDef[] = [
+  {
+    name: "Christmas Village",
+    runSpeed: 230,
+    song: "jingle",
+    theme: {
+      skyTop: "#7cc3e8",
+      skyBottom: "#e2f4fb",
+      stars: false,
+      aurora: false,
+      mountainTint: 0xcfe6f2,
+      treeTint: 0x9ec8b6,
+      pitColor: 0x2d4f66,
+      decor: ["house", "tree", "lamp", "house", "snowman", "tree"],
+    },
+    chunks: [
+      { kind: "run", length: 600, gifts: 3 },
+      { kind: "gap", width: 110 },
+      { kind: "run", length: 400, gifts: 2 },
+      { kind: "high", length: 360, gifts: 3 },
+      { kind: "gap", width: 130 },
+      { kind: "run", length: 240 },
+      { kind: "steps" },
+      { kind: "run", length: 300, gifts: 2 },
+      { kind: "spikes", count: 1 },
+      { kind: "run", length: 400, gifts: 3 },
+      { kind: "gap", width: 140 },
+      { kind: "run", length: 300 },
+      { kind: "island", width: 380 },
+      { kind: "run", length: 400, gifts: 3 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 300, gifts: 2 },
+    ],
+  },
+  {
+    name: "Frosty Forest",
+    runSpeed: 260,
+    song: "deck",
+    theme: {
+      skyTop: "#6f9fd4",
+      skyBottom: "#f6d2c3",
+      stars: false,
+      aurora: false,
+      mountainTint: 0xb9c6e0,
+      treeTint: 0x5f8f7a,
+      pitColor: 0x23384f,
+      decor: ["tree", "tree-big", "tree", "snowman", "tree-big"],
+    },
+    chunks: [
+      { kind: "run", length: 500, gifts: 2 },
+      { kind: "gap", width: 150 },
+      { kind: "run", length: 300, gifts: 2 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 260 },
+      { kind: "gap", width: 160 },
+      { kind: "high", length: 400, gifts: 4 },
+      { kind: "steps" },
+      { kind: "gap", width: 150 },
+      { kind: "run", length: 300, gifts: 2 },
+      { kind: "island", width: 420 },
+      { kind: "run", length: 260 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 300, gifts: 3 },
+      { kind: "gap", width: 170 },
+      { kind: "run", length: 260 },
+      { kind: "island", width: 440 },
+      { kind: "run", length: 260 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 400, gifts: 3 },
+      { kind: "gap", width: 160 },
+      { kind: "run", length: 300 },
+    ],
+  },
+  {
+    name: "North Pole at Night",
+    runSpeed: 290,
+    song: "wish",
+    theme: {
+      skyTop: "#081230",
+      skyBottom: "#2e4479",
+      stars: true,
+      aurora: true,
+      mountainTint: 0x4a5f8f,
+      treeTint: 0x22385e,
+      pitColor: 0x0b1428,
+      decor: ["candy", "tree-lights", "lamp", "candy", "snowman", "tree-lights"],
+    },
+    chunks: [
+      { kind: "run", length: 500, gifts: 2 },
+      { kind: "gap", width: 170 },
+      { kind: "run", length: 240, gifts: 2 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 220 },
+      { kind: "gap", width: 180 },
+      { kind: "high", length: 360, gifts: 3 },
+      { kind: "island", width: 460 },
+      { kind: "run", length: 260, gifts: 2 },
+      { kind: "steps" },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 240 },
+      { kind: "gap", width: 190 },
+      { kind: "run", length: 240, gifts: 2 },
+      { kind: "island", width: 480 },
+      { kind: "run", length: 300, gifts: 2 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 220 },
+      { kind: "gap", width: 200 },
+      { kind: "high", length: 400, gifts: 4 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 260 },
+      { kind: "gap", width: 180 },
+      { kind: "run", length: 300, gifts: 3 },
+    ],
+  },
+];
+
+/** Three gifts in a jump-shaped arc centred on `centerX`. */
+function arc(gifts: BuiltLevel["gifts"], centerX: number, spread: number): void {
+  gifts.push(
+    { x: centerX - spread, y: GIFT_AIR_Y },
+    { x: centerX, y: GIFT_PEAK_Y },
+    { x: centerX + spread, y: GIFT_AIR_Y },
+  );
+}
+
+function row(
+  gifts: BuiltLevel["gifts"],
+  start: number,
+  length: number,
+  count: number,
+  y: number,
+): void {
+  const step = length / (count + 1);
+  for (let index = 1; index <= count; index += 1) {
+    gifts.push({ x: Math.round(start + step * index), y });
+  }
+}
+
+export function buildLevel(def: LevelDef): BuiltLevel {
+  const level: BuiltLevel = {
+    width: 0,
+    goalX: 0,
+    ground: [],
+    platforms: [],
+    spikes: [],
+    gifts: [],
+    decor: [],
+  };
+  let x = 0;
+  let decorIndex = 0;
+
+  const addGround = (start: number, width: number) => {
+    const last = level.ground[level.ground.length - 1];
+    if (last && last.x + last.w === start) {
+      last.w += width;
+    } else {
+      level.ground.push({ x: start, w: width });
+    }
+  };
+
+  const addDecor = (start: number, length: number) => {
+    for (let at = start + 110; at < start + length - 60; at += 240) {
+      level.decor.push({ x: at, key: def.theme.decor[decorIndex % def.theme.decor.length] });
+      decorIndex += 1;
+    }
+  };
+
+  for (const chunk of def.chunks) {
+    switch (chunk.kind) {
+      case "run":
+        addGround(x, chunk.length);
+        addDecor(x, chunk.length);
+        row(level.gifts, x, chunk.length, chunk.gifts ?? 0, GIFT_GROUND_Y);
+        x += chunk.length;
+        break;
+      case "high":
+        addGround(x, chunk.length);
+        row(level.gifts, x, chunk.length, chunk.gifts, GIFT_AIR_Y);
+        x += chunk.length;
+        break;
+      case "gap":
+        arc(level.gifts, x + chunk.width / 2, chunk.width * 0.4);
+        x += chunk.width;
+        break;
+      case "spikes": {
+        const spikesWidth = chunk.count * SPIKE_WIDTH;
+        const length = spikesWidth + SPIKE_PADDING * 2;
+        addGround(x, length);
+        for (let index = 0; index < chunk.count; index += 1) {
+          level.spikes.push(x + SPIKE_PADDING + index * SPIKE_WIDTH);
+        }
+        arc(level.gifts, x + SPIKE_PADDING + spikesWidth / 2, 70);
+        x += length;
+        break;
+      }
+      case "steps": {
+        const low = { x: x + 120, y: GROUND_TOP - 90, w: 150 };
+        const high = { x: x + 340, y: GROUND_TOP - 180, w: 150 };
+        addGround(x, 620);
+        level.platforms.push(low, high);
+        row(level.gifts, low.x, low.w, 2, low.y - 22);
+        row(level.gifts, high.x, high.w, 2, high.y - 22);
+        level.gifts.push({ x: high.x + high.w / 2, y: high.y - 110 });
+        x += 620;
+        break;
+      }
+      case "island": {
+        const platform = { x: x + chunk.width / 2 - 70, y: GROUND_TOP - 60, w: 140 };
+        level.platforms.push(platform);
+        row(level.gifts, platform.x, platform.w, 2, platform.y - 22);
+        x += chunk.width;
+        break;
+      }
+    }
+  }
+
+  // Final stretch with Santa's sleigh waiting at the end.
+  addGround(x, 760);
+  level.goalX = x + 460;
+  level.width = x + 760;
+  return level;
+}

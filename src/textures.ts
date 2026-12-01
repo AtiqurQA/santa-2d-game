@@ -1,0 +1,377 @@
+import Phaser from "phaser";
+
+type Graphics = Phaser.GameObjects.Graphics;
+
+/** Boot x/y for each foot, arm y for back/front arm, and a body bob offset. */
+interface ElfPose {
+  feet: [number, number, number, number];
+  arms: [number, number];
+  bob: number;
+}
+
+const ELF_POSES: Record<string, ElfPose> = {
+  "elf-idle": { feet: [6, 34, 18, 34], arms: [19, 19], bob: 0 },
+  "elf-run-0": { feet: [2, 34, 22, 34], arms: [21, 17], bob: 1 },
+  "elf-run-1": { feet: [8, 34, 15, 31], arms: [19, 19], bob: 0 },
+  "elf-run-2": { feet: [3, 32, 22, 34], arms: [17, 21], bob: 1 },
+  "elf-run-3": { feet: [15, 34, 8, 31], arms: [19, 19], bob: 0 },
+  "elf-jump": { feet: [5, 31, 20, 33], arms: [12, 12], bob: 0 },
+};
+
+export const ELF_RUN_FRAMES = ["elf-run-0", "elf-run-1", "elf-run-2", "elf-run-3"];
+export const GIFT_KEYS = ["gift-0", "gift-1", "gift-2", "gift-3"];
+
+function bake(scene: Phaser.Scene, key: string, width: number, height: number, draw: (g: Graphics) => void): void {
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  draw(g);
+  g.generateTexture(key, width, height);
+  g.destroy();
+}
+
+function drawElf(g: Graphics, { feet, arms, bob: b }: ElfPose): void {
+  // Legs
+  g.fillStyle(0x1d4f3a);
+  for (const [x, y] of [
+    [feet[0], feet[1]],
+    [feet[2], feet[3]],
+  ]) {
+    const top = 31 + b;
+    if (y > top) g.fillRect(x + 2, top, 5, y - top);
+  }
+  // Boots with a curled toe
+  g.fillStyle(0x643a2b);
+  g.fillRect(feet[0], feet[1], 9, 5);
+  g.fillRect(feet[2], feet[3], 9, 5);
+  g.fillRect(feet[0] + 8, feet[1] - 1, 2, 2);
+  g.fillRect(feet[2] + 8, feet[3] - 1, 2, 2);
+  // Back arm
+  g.fillStyle(0x1f6a4b);
+  g.fillRect(1, arms[0] + b, 6, 10);
+  // Tunic with a zig-zag hem
+  g.fillStyle(0x247755);
+  g.fillRect(5, 17 + b, 22, 14);
+  g.fillRect(5, 31 + b, 4, 2);
+  g.fillRect(14, 31 + b, 4, 2);
+  g.fillRect(23, 31 + b, 4, 2);
+  // Belt
+  g.fillStyle(0x3a2a22);
+  g.fillRect(5, 25 + b, 22, 3);
+  g.fillStyle(0xffd34f);
+  g.fillRect(14, 24 + b, 5, 5);
+  // Front arm and hand
+  g.fillStyle(0x2b8a62);
+  g.fillRect(25, arms[1] + b, 6, 10);
+  g.fillStyle(0xf2b27d);
+  g.fillRect(26, arms[1] + b + 9, 4, 3);
+  // Head
+  g.fillRect(8, 7 + b, 17, 12);
+  g.fillRect(25, 9 + b, 4, 5);
+  g.fillRect(28, 7 + b, 2, 3);
+  g.fillStyle(0xf08a7a);
+  g.fillRect(21, 15 + b, 3, 2);
+  g.fillStyle(0x302a31);
+  g.fillRect(20, 11 + b, 2, 3);
+  // Hat flopping backwards
+  g.fillStyle(0xb72d42);
+  g.fillRect(8, 1 + b, 16, 6);
+  g.fillRect(3, 3 + b, 7, 4);
+  g.fillStyle(0xfff0cf);
+  g.fillRect(6, 6 + b, 20, 3);
+  g.fillRect(0, 3 + b, 4, 4);
+}
+
+function drawGift(g: Graphics, box: number, ribbon: number): void {
+  g.fillStyle(box);
+  g.fillRect(1, 7, 20, 15);
+  g.fillStyle(0x000000, 0.18);
+  g.fillRect(1, 18, 20, 4);
+  g.fillStyle(ribbon);
+  g.fillRect(9, 7, 4, 15);
+  g.fillRect(1, 12, 20, 4);
+  g.fillRect(4, 1, 6, 5);
+  g.fillRect(12, 1, 6, 5);
+  g.fillRect(9, 4, 4, 4);
+  g.fillStyle(0xffffff, 0.45);
+  g.fillRect(2, 8, 3, 3);
+}
+
+function drawPine(g: Graphics, cx: number, bottom: number, height: number, color: number, snow: number): void {
+  const w = height * 0.62;
+  g.fillStyle(color);
+  for (let tier = 0; tier < 3; tier += 1) {
+    const tierBottom = bottom - tier * height * 0.27;
+    const tierWidth = w * (1 - tier * 0.26);
+    const tierTop = tierBottom - height * 0.45;
+    g.fillTriangle(cx - tierWidth / 2, tierBottom, cx, tierTop, cx + tierWidth / 2, tierBottom);
+  }
+  g.fillStyle(snow);
+  for (let tier = 0; tier < 3; tier += 1) {
+    const tierBottom = bottom - tier * height * 0.27;
+    const tierTop = tierBottom - height * 0.45;
+    const capHeight = height * 0.12;
+    const capWidth = w * (1 - tier * 0.26) * 0.27;
+    g.fillTriangle(cx - capWidth / 2, tierTop + capHeight, cx, tierTop, cx + capWidth / 2, tierTop + capHeight);
+  }
+}
+
+export function createTextures(scene: Phaser.Scene): void {
+  if (scene.textures.exists("elf-idle")) return;
+
+  for (const [key, pose] of Object.entries(ELF_POSES)) {
+    bake(scene, key, 32, 40, (g) => drawElf(g, pose));
+  }
+
+  const giftColors: [number, number][] = [
+    [0xd6334a, 0xffd34f],
+    [0x2f9e6b, 0xf4fbff],
+    [0x3f7fd6, 0xffd34f],
+    [0x8f5bd6, 0xf4fbff],
+  ];
+  giftColors.forEach(([box, ribbon], index) => bake(scene, GIFT_KEYS[index], 22, 22, (g) => drawGift(g, box, ribbon)));
+
+  bake(scene, "ground", 64, 100, (g) => {
+    g.fillStyle(0x8c6655);
+    g.fillRect(0, 0, 64, 100);
+    g.fillStyle(0x75554b);
+    for (const [x, y, w] of [
+      [6, 30, 8],
+      [30, 46, 10],
+      [48, 24, 6],
+      [14, 64, 12],
+      [44, 76, 8],
+      [4, 88, 6],
+    ]) {
+      g.fillRect(x, y, w, 4);
+    }
+    g.fillStyle(0xd8eff8);
+    g.fillRect(0, 10, 64, 4);
+    g.fillStyle(0xf4fbff);
+    g.fillRect(0, 0, 64, 11);
+    g.fillRect(4, 11, 14, 3);
+    g.fillRect(28, 11, 18, 4);
+    g.fillRect(54, 11, 8, 2);
+  });
+
+  bake(scene, "snow-platform", 32, 20, (g) => {
+    g.fillStyle(0x8c6655);
+    g.fillRect(0, 0, 32, 20);
+    g.fillStyle(0x6b4a3d);
+    g.fillRect(0, 13, 32, 2);
+    g.fillRect(15, 7, 2, 13);
+    g.fillStyle(0xd8eff8);
+    g.fillRect(0, 7, 32, 2);
+    g.fillStyle(0xf4fbff);
+    g.fillRect(0, 0, 32, 7);
+    g.fillRect(3, 7, 9, 2);
+    g.fillRect(20, 7, 7, 3);
+  });
+
+  bake(scene, "spike", 32, 24, (g) => {
+    const spikes: [number, number, number][] = [
+      [0, 5, 11],
+      [10, 16, 22],
+      [21, 27, 32],
+    ];
+    spikes.forEach(([left, tip, right], i) => {
+      const top = i === 1 ? 0 : 5;
+      g.fillStyle(0x7cc2e4);
+      g.fillTriangle(left, 24, tip, top, right, 24);
+      g.fillStyle(0xd9f3ff);
+      g.fillTriangle(left + 2, 24, tip, top + 3, tip, 24);
+    });
+  });
+
+  bake(scene, "flake", 6, 6, (g) => {
+    g.fillStyle(0xffffff);
+    g.fillCircle(3, 3, 3);
+  });
+
+  bake(scene, "dust", 4, 4, (g) => {
+    g.fillStyle(0xffffff);
+    g.fillRect(0, 0, 4, 4);
+  });
+
+  bake(scene, "sparkle", 9, 9, (g) => {
+    g.fillStyle(0xfff3a6);
+    g.fillRect(3, 0, 3, 9);
+    g.fillRect(0, 3, 9, 3);
+    g.fillStyle(0xffffff);
+    g.fillRect(3, 3, 3, 3);
+  });
+
+  bake(scene, "sleigh", 128, 76, (g) => {
+    // Sack of presents
+    g.fillStyle(0x8b5a3c);
+    g.fillRect(28, 10, 54, 30);
+    g.fillRect(34, 4, 42, 8);
+    g.fillStyle(0xd6334a);
+    g.fillRect(38, 0, 12, 10);
+    g.fillStyle(0x3f7fd6);
+    g.fillRect(58, 0, 14, 8);
+    g.fillStyle(0xffd34f);
+    g.fillRect(42, 0, 3, 10);
+    g.fillRect(64, 0, 3, 8);
+    // Body
+    g.fillStyle(0xc8283c);
+    g.fillRect(6, 18, 20, 42);
+    g.fillRect(10, 32, 98, 28);
+    g.fillRect(100, 24, 12, 22);
+    g.fillStyle(0x9e1d2f);
+    g.fillRect(10, 54, 98, 6);
+    // Gold trim and runners
+    g.fillStyle(0xffd34f);
+    g.fillRect(6, 16, 20, 3);
+    g.fillRect(10, 44, 98, 3);
+    g.fillRect(100, 22, 14, 3);
+    g.fillRect(24, 60, 4, 10);
+    g.fillRect(90, 60, 4, 10);
+    g.fillRect(4, 70, 112, 4);
+    g.fillRect(114, 58, 4, 14);
+    g.fillRect(108, 56, 8, 4);
+  });
+
+  bake(scene, "house", 112, 100, (g) => {
+    g.fillStyle(0x8b4a3c);
+    g.fillRect(78, 12, 12, 26);
+    g.fillStyle(0xf4fbff);
+    g.fillRect(76, 8, 16, 5);
+    g.fillStyle(0x9a5b45);
+    g.fillRect(8, 44, 96, 56);
+    g.fillStyle(0x7f4936);
+    for (let y = 52; y < 100; y += 10) g.fillRect(8, y, 96, 2);
+    g.fillStyle(0xf4fbff);
+    g.fillTriangle(0, 50, 56, 6, 112, 50);
+    g.fillStyle(0xd8eff8);
+    g.fillRect(6, 46, 100, 4);
+    g.fillStyle(0xffd36b);
+    g.fillRect(18, 60, 22, 18);
+    g.fillRect(72, 60, 22, 18);
+    g.fillStyle(0x5e3a2e);
+    g.fillRect(28, 60, 2, 18);
+    g.fillRect(18, 68, 22, 2);
+    g.fillRect(82, 60, 2, 18);
+    g.fillRect(72, 68, 22, 2);
+    g.fillRect(48, 70, 18, 30);
+    g.fillStyle(0x2f8a55);
+    g.fillCircle(57, 62, 6);
+    g.fillStyle(0x5e3a2e);
+    g.fillCircle(57, 62, 3);
+    g.fillStyle(0xd6334a);
+    g.fillRect(55, 66, 4, 3);
+  });
+
+  bake(scene, "tree", 56, 88, (g) => {
+    g.fillStyle(0x6b4a36);
+    g.fillRect(24, 74, 8, 14);
+    drawPine(g, 28, 80, 80, 0x2e7d55, 0xf4fbff);
+  });
+
+  bake(scene, "tree-big", 76, 128, (g) => {
+    g.fillStyle(0x5a3d2c);
+    g.fillRect(33, 110, 10, 18);
+    drawPine(g, 38, 116, 118, 0x225f45, 0xf4fbff);
+  });
+
+  bake(scene, "tree-lights", 56, 92, (g) => {
+    g.fillStyle(0x6b4a36);
+    g.fillRect(24, 78, 8, 14);
+    drawPine(g, 28, 84, 80, 0x2e7d55, 0xf4fbff);
+    const lights = [0xff5d73, 0xffd34f, 0x6fd3ff, 0xff9f43];
+    [
+      [16, 74],
+      [28, 70],
+      [40, 75],
+      [20, 54],
+      [34, 50],
+      [26, 36],
+    ].forEach(([x, y], i) => {
+      g.fillStyle(lights[i % lights.length]);
+      g.fillRect(x, y, 3, 3);
+    });
+    g.fillStyle(0xffd34f);
+    g.fillRect(26, 0, 4, 10);
+    g.fillRect(23, 3, 10, 4);
+  });
+
+  bake(scene, "lamp", 20, 80, (g) => {
+    g.fillStyle(0xffe08a, 0.35);
+    g.fillCircle(10, 12, 10);
+    g.fillStyle(0x2f3b46);
+    g.fillRect(8, 18, 4, 56);
+    g.fillRect(5, 74, 10, 6);
+    g.fillRect(4, 4, 12, 3);
+    g.fillRect(4, 17, 12, 2);
+    g.fillStyle(0xffe08a);
+    g.fillRect(6, 7, 8, 10);
+  });
+
+  bake(scene, "snowman", 44, 60, (g) => {
+    g.fillStyle(0xdcebf3);
+    g.fillCircle(22, 46, 14);
+    g.fillCircle(22, 27, 10);
+    g.fillCircle(22, 13, 7);
+    g.fillStyle(0xffffff);
+    g.fillCircle(20, 44, 12);
+    g.fillCircle(20, 25, 8);
+    g.fillCircle(21, 12, 5);
+    g.fillStyle(0xd6334a);
+    g.fillRect(14, 18, 16, 4);
+    g.fillRect(24, 20, 4, 9);
+    g.fillStyle(0xff8c2a);
+    g.fillTriangle(24, 12, 34, 14, 24, 16);
+    g.fillStyle(0x302a31);
+    g.fillRect(19, 10, 2, 2);
+    g.fillRect(25, 10, 2, 2);
+    g.fillRect(14, 5, 16, 3);
+    g.fillRect(17, 0, 10, 6);
+    g.fillRect(21, 27, 2, 2);
+    g.fillRect(21, 33, 2, 2);
+  });
+
+  bake(scene, "candy", 24, 72, (g) => {
+    g.fillStyle(0xfff7f2);
+    g.fillRect(12, 14, 8, 58);
+    g.fillRect(4, 6, 16, 8);
+    g.fillRect(2, 10, 8, 14);
+    g.fillStyle(0xd6334a);
+    for (let y = 18; y < 72; y += 10) g.fillRect(12, y, 8, 4);
+    g.fillRect(14, 6, 4, 8);
+    g.fillRect(6, 6, 4, 6);
+    g.fillRect(2, 16, 8, 4);
+  });
+
+  // Parallax layers are drawn in pale neutral tones so each level can tint them.
+  bake(scene, "mountains", 512, 200, (g) => {
+    const peaks: [number, number, number][] = [
+      [60, 280, 150],
+      [210, 320, 190],
+      [360, 250, 130],
+      [470, 300, 172],
+    ];
+    for (const offset of [-512, 0, 512]) {
+      for (const [px, width, height] of peaks) {
+        const x = px + offset;
+        const top = 200 - height;
+        g.fillStyle(0xdde8ef);
+        g.fillTriangle(x - width / 2, 200, x, top, x + width / 2, 200);
+        g.fillStyle(0xc3d2dc);
+        g.fillTriangle(x, top, x + width / 2, 200, x + width * 0.12, 200);
+        g.fillStyle(0xffffff);
+        const cap = 0.3;
+        g.fillTriangle(x - (width / 2) * cap, top + height * cap, x, top, x + (width / 2) * cap, top + height * cap);
+      }
+    }
+  });
+
+  bake(scene, "treeline", 512, 140, (g) => {
+    g.fillStyle(0xe2ebe6);
+    g.fillRect(0, 118, 512, 22);
+    for (let index = 0; index < 20; index += 1) {
+      const x = index * 25.6 + ((index * 7) % 5) * 3;
+      const height = 62 + ((index * 37) % 50);
+      for (const offset of [-512, 0, 512]) {
+        drawPine(g, x + offset, 126, height, 0xe2ebe6, 0xffffff);
+      }
+    }
+  });
+}
