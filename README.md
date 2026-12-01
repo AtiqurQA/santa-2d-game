@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, grab the presents, and reach Santa's sleigh at the end of each level.
+The elf runs on its own. Jump over pits and icicles, dodge patrolling snowmen, grab the presents, and reach Santa's sleigh at the end of each level. A snowman bump knocks the elf back and grants a brief window of invulnerability.
 
 | Key | Action |
 | --- | --- |
@@ -31,7 +31,7 @@ Each level is faster than the last. Collect gifts to earn up to three stars.
 
 ## Code layout
 
-- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards and gifts. Edit or add entries in `LEVELS` to make new levels.
+- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts and snowman patrols. Add `snowmen` to a run chunk to place patrollers.
 - `src/config.ts` — movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/audio.ts` — Web Audio chiptune player and sound effects. The carols are public domain and written as note strings, e.g. `"E5/1 G5/0.5"`.
 - `src/textures.ts` — all pixel art is drawn in code.

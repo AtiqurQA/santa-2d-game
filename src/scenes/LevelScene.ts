@@ -38,6 +38,7 @@ export class LevelScene extends Phaser.Scene {
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
   private elf!: Phaser.GameObjects.Sprite;
+  private snowmen!: Phaser.Physics.Arcade.Group;
   private backdrop!: Backdrop;
   private landDust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -60,6 +61,8 @@ export class LevelScene extends Phaser.Scene {
   private rising = false;
   private wasGrounded = true;
   private panelOpen = false;
+  private knockbackTime = 0;
+  private invulnerability = 0;
 
   constructor() {
     super("Level");
@@ -77,6 +80,8 @@ export class LevelScene extends Phaser.Scene {
     this.wasGrounded = true;
     this.panelOpen = false;
     this.pointerHeld = false;
+    this.knockbackTime = 0;
+    this.invulnerability = 0;
   }
 
   create(): void {
@@ -105,6 +110,9 @@ export class LevelScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const grounded = body.blocked.down || body.touching.down;
+    this.knockbackTime = Math.max(0, this.knockbackTime - dt);
+    this.invulnerability = Math.max(0, this.invulnerability - dt);
+    this.updateSnowmen();
 
     if (this.state === "running") {
       this.updateMovement(dt, body, grounded);
@@ -143,7 +151,9 @@ export class LevelScene extends Phaser.Scene {
     const multiplier = left === right ? 1 : right ? BOOST : BRAKE;
     const target = this.def.runSpeed * multiplier;
     const blend = 1 - Math.exp(-ACCELERATION * dt);
-    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    if (this.knockbackTime === 0) {
+      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    }
 
     this.coyote = grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
@@ -180,6 +190,25 @@ export class LevelScene extends Phaser.Scene {
       this.elf.setAngle(0);
     }
     this.trail.emitting = grounded && speed > 120;
+    this.elf.setAlpha(
+      this.invulnerability > 0 && Math.floor(this.invulnerability * 12) % 2 === 0 ? 0.45 : 1,
+    );
+  }
+
+  private updateSnowmen(): void {
+    for (const child of this.snowmen.getChildren()) {
+      const snowman = child as Phaser.Physics.Arcade.Sprite;
+      const body = snowman.body as Phaser.Physics.Arcade.Body;
+      const previousDirection = snowman.getData("direction") as number;
+      let direction = previousDirection;
+
+      if (body.blocked.left || snowman.x <= (snowman.getData("left") as number)) direction = 1;
+      else if (body.blocked.right || snowman.x >= (snowman.getData("right") as number)) direction = -1;
+
+      snowman.setData("direction", direction);
+      snowman.setVelocityX(direction * 55);
+      snowman.setFlipX(direction < 0);
+    }
   }
 
   /** Keeps the drawn elf glued to the physics body after the physics step. */
@@ -225,11 +254,13 @@ export class LevelScene extends Phaser.Scene {
   private die(hitSpikes: boolean): void {
     if (this.state !== "running") return;
     this.state = "dead";
+    this.knockbackTime = 0;
+    this.invulnerability = 0;
     audio.sfx("hurt");
     this.cameras.main.stopFollow();
     this.cameras.main.shake(220, 0.008);
     this.trail.emitting = false;
-    this.elf.setTint(0xff8080).setTexture("elf-jump");
+    this.elf.setAlpha(1).setTint(0xff8080).setTexture("elf-jump");
     this.elf.anims.stop();
 
     if (hitSpikes) {
@@ -360,6 +391,18 @@ export class LevelScene extends Phaser.Scene {
     }
     this.solids = solids;
 
+    this.snowmen = this.physics.add.group();
+    for (const spawn of layout.snowmen) {
+      const snowman = this.snowmen.create(spawn.x, GROUND_TOP - 28, "snowman") as Phaser.Physics.Arcade.Sprite;
+      snowman.setSize(26, 44).setOffset(9, 14);
+      snowman.setCollideWorldBounds(true).setDepth(5);
+      snowman.setData("left", spawn.left);
+      snowman.setData("right", spawn.right);
+      snowman.setData("direction", 1);
+      snowman.setVelocityX(55);
+    }
+    this.physics.add.collider(this.snowmen, this.solids);
+
     this.spikes = this.physics.add.staticGroup();
     for (const x of layout.spikes) {
       const spike = this.spikes.create(x + 16, GROUND_TOP - 12, "spike") as Phaser.Physics.Arcade.Sprite;
@@ -407,6 +450,23 @@ export class LevelScene extends Phaser.Scene {
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
     this.physics.add.overlap(this.player, this.spikes, () => this.die(true));
+    this.physics.add.overlap(this.player, this.snowmen, (_player, snowman) =>
+      this.hitSnowman(snowman as Phaser.Physics.Arcade.Sprite),
+    );
+  }
+
+  private hitSnowman(snowman: Phaser.Physics.Arcade.Sprite): void {
+    if (this.state !== "running" || this.invulnerability > 0) return;
+
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    const direction = Math.sign(this.player.x - snowman.x) || -1;
+    this.knockbackTime = 0.28;
+    this.invulnerability = 1;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.rising = false;
+    body.setVelocity(direction * 300, -360);
+    audio.sfx("hurt");
   }
 
   private createEffects(): void {
