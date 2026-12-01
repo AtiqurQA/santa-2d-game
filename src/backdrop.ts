@@ -1,0 +1,136 @@
+import Phaser from "phaser";
+import { GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
+import type { Theme } from "./levels";
+
+export interface Backdrop {
+  /** Call every frame with the camera's horizontal scroll. */
+  update(scrollX: number, delta: number): void;
+}
+
+interface Flake {
+  image: Phaser.GameObjects.Image;
+  fall: number;
+  sway: number;
+  phase: number;
+}
+
+const FLAKE_COUNT = 110;
+
+function skyTexture(scene: Phaser.Scene, theme: Theme): string {
+  const key = `sky-${theme.skyTop}-${theme.skyBottom}`;
+  if (scene.textures.exists(key)) return key;
+
+  const texture = scene.textures.createCanvas(key, VIEW_WIDTH, VIEW_HEIGHT);
+  if (!texture) throw new Error("Could not create sky texture");
+  const ctx = texture.getContext();
+  const gradient = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
+  gradient.addColorStop(0, theme.skyTop);
+  gradient.addColorStop(1, theme.skyBottom);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+
+  if (theme.aurora) {
+    const bands: [string, number, number][] = [
+      ["rgba(90, 255, 180, 0.16)", 120, 38],
+      ["rgba(110, 200, 255, 0.12)", 160, 30],
+      ["rgba(190, 120, 255, 0.08)", 95, 22],
+    ];
+    for (const [color, baseY, amplitude] of bands) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 34;
+      ctx.beginPath();
+      for (let x = -20; x <= VIEW_WIDTH + 20; x += 10) {
+        const y = baseY + Math.sin(x / 130 + baseY) * amplitude + Math.sin(x / 47) * 6;
+        if (x === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  if (theme.stars) {
+    for (let index = 0; index < 140; index += 1) {
+      const x = (index * 211 + 37) % VIEW_WIDTH;
+      const y = (index * 97 + 11) % 330;
+      ctx.fillStyle = `rgba(255, 250, 230, ${0.35 + (index % 5) * 0.13})`;
+      const size = index % 9 === 0 ? 3 : index % 3 === 0 ? 2 : 1;
+      ctx.fillRect(x, y, size, size);
+    }
+    // Crescent moon: clip away an offset circle so the sky shows through.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    ctx.arc(806, 80, 27, 0, Math.PI * 2, true);
+    ctx.clip("evenodd");
+    ctx.fillStyle = "#fff8dc";
+    ctx.beginPath();
+    ctx.arc(820, 90, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  texture.refresh();
+  return key;
+}
+
+export function createBackdrop(scene: Phaser.Scene, theme: Theme): Backdrop {
+  scene.add.image(0, 0, skyTexture(scene, theme)).setOrigin(0).setScrollFactor(0).setDepth(-20);
+
+  const mountains = scene.add
+    .tileSprite(0, GROUND_TOP - 210, VIEW_WIDTH, 200, "mountains")
+    .setOrigin(0)
+    .setScrollFactor(0)
+    .setDepth(-19)
+    .setTint(theme.mountainTint);
+
+  const trees = scene.add
+    .tileSprite(0, GROUND_TOP - 128, VIEW_WIDTH, 140, "treeline")
+    .setOrigin(0)
+    .setScrollFactor(0)
+    .setDepth(-18)
+    .setTint(theme.treeTint);
+
+  // Flakes have their own scroll factor so near ones drift past faster than far ones.
+  const flakes: Flake[] = [];
+  for (let index = 0; index < FLAKE_COUNT; index += 1) {
+    const nearness = Phaser.Math.FloatBetween(0, 1);
+    const image = scene.add
+      .image(Phaser.Math.Between(0, VIEW_WIDTH), Phaser.Math.Between(-20, VIEW_HEIGHT), "flake")
+      .setScrollFactor(0.4 + nearness * 0.9)
+      .setScale(0.35 + nearness * 0.75)
+      .setAlpha(0.45 + nearness * 0.5)
+      .setDepth(nearness > 0.75 ? 15 : -15);
+    flakes.push({
+      image,
+      fall: 25 + nearness * 55,
+      sway: 8 + nearness * 14,
+      phase: Phaser.Math.FloatBetween(0, Math.PI * 2),
+    });
+  }
+
+  let elapsed = 0;
+
+  return {
+    update(scrollX, delta) {
+      mountains.tilePositionX = scrollX * 0.12;
+      trees.tilePositionX = scrollX * 0.35;
+
+      const dt = delta / 1000;
+      elapsed += dt;
+      for (const flake of flakes) {
+        const { image } = flake;
+        image.y += flake.fall * dt;
+        image.x += Math.sin(elapsed * 1.3 + flake.phase) * flake.sway * dt;
+        const screenX = image.x - scrollX * image.scrollFactorX;
+        if (image.y > VIEW_HEIGHT + 8) {
+          image.y = -8;
+          image.x = scrollX * image.scrollFactorX + Phaser.Math.Between(0, VIEW_WIDTH);
+        } else if (screenX < -10) {
+          image.x += VIEW_WIDTH + 20;
+        } else if (screenX > VIEW_WIDTH + 10) {
+          image.x -= VIEW_WIDTH + 20;
+        }
+      }
+    },
+  };
+}

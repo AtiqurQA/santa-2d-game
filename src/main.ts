@@ -1,19 +1,23 @@
 import Phaser from "phaser";
-import { ChristmasVillageScene } from "./scenes/ChristmasVillageScene";
+import { GRAVITY, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
+import { LevelScene } from "./scenes/LevelScene";
+import { TitleScene } from "./scenes/TitleScene";
 import "./style.css";
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
-  width: 960,
-  height: 540,
+  width: VIEW_WIDTH,
+  height: VIEW_HEIGHT,
   backgroundColor: "#a9ddf2",
   pixelArt: true,
   roundPixels: true,
   physics: {
     default: "arcade",
     arcade: {
-      gravity: { x: 0, y: 1000 },
+      gravity: { x: 0, y: GRAVITY },
+      // Step physics with the real frame time so motion stays smooth on 120/144Hz screens.
+      fixedStep: false,
       debug: false,
     },
   },
@@ -21,7 +25,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [ChristmasVillageScene],
+  scene: [TitleScene, LevelScene],
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));
