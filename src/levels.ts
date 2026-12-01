@@ -18,7 +18,7 @@ export interface Theme {
  * At the default run speeds a full jump clears about 210–265px.
  */
 export type Chunk =
-  | { kind: "run"; length: number; gifts?: number }
+  | { kind: "run"; length: number; gifts?: number; snowmen?: number }
   | { kind: "gap"; width: number }
   | { kind: "spikes"; count: number }
   | { kind: "steps" }
@@ -46,6 +46,7 @@ export interface BuiltLevel {
   platforms: Rect[];
   spikes: number[];
   gifts: { x: number; y: number }[];
+  snowmen: { x: number; left: number; right: number }[];
   decor: { x: number; key: string }[];
 }
 
@@ -73,7 +74,7 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 600, gifts: 3 },
       { kind: "gap", width: 110 },
-      { kind: "run", length: 400, gifts: 2 },
+      { kind: "run", length: 400, gifts: 2, snowmen: 1 },
       { kind: "high", length: 360, gifts: 3 },
       { kind: "gap", width: 130 },
       { kind: "run", length: 240 },
@@ -86,7 +87,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "island", width: 380 },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 300, gifts: 2 },
+      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
     ],
   },
   {
@@ -106,14 +107,14 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
       { kind: "gap", width: 150 },
-      { kind: "run", length: 300, gifts: 2 },
+      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 260 },
       { kind: "gap", width: 160 },
       { kind: "high", length: 400, gifts: 4 },
       { kind: "steps" },
       { kind: "gap", width: 150 },
-      { kind: "run", length: 300, gifts: 2 },
+      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
       { kind: "island", width: 420 },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 3 },
@@ -145,7 +146,7 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
       { kind: "gap", width: 170 },
-      { kind: "run", length: 240, gifts: 2 },
+      { kind: "run", length: 240, gifts: 2, snowmen: 1 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 220 },
       { kind: "gap", width: 180 },
@@ -166,7 +167,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       { kind: "run", length: 260 },
       { kind: "gap", width: 180 },
-      { kind: "run", length: 300, gifts: 3 },
+      { kind: "run", length: 300, gifts: 3, snowmen: 1 },
     ],
   },
 ];
@@ -201,6 +202,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     platforms: [],
     spikes: [],
     gifts: [],
+    snowmen: [],
     decor: [],
   };
   let x = 0;
@@ -228,6 +230,17 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         addGround(x, chunk.length);
         addDecor(x, chunk.length);
         row(level.gifts, x, chunk.length, chunk.gifts ?? 0, GIFT_GROUND_Y);
+        const snowmen = chunk.snowmen ?? 0;
+        const spacing = chunk.length / (snowmen + 1);
+        for (let index = 0; index < snowmen; index += 1) {
+          const enemyX = x + spacing * (index + 1);
+          const patrolRange = Math.min(90, spacing * 0.35);
+          level.snowmen.push({
+            x: enemyX,
+            left: enemyX - patrolRange,
+            right: enemyX + patrolRange,
+          });
+        }
         x += chunk.length;
         break;
       case "high":
