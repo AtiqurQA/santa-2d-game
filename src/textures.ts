@@ -181,6 +181,18 @@ export function createTextures(scene: Phaser.Scene): void {
     });
   });
 
+  bake(scene, "heart", 15, 13, (g) => {
+    g.fillStyle(0xe8364f);
+    g.fillRect(1, 1, 5, 6);
+    g.fillRect(9, 1, 5, 6);
+    g.fillRect(0, 2, 15, 5);
+    g.fillRect(2, 7, 11, 2);
+    g.fillRect(4, 9, 7, 2);
+    g.fillRect(6, 11, 3, 2);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(2, 2, 2, 2);
+  });
+
   bake(scene, "flake", 6, 6, (g) => {
     g.fillStyle(0xffffff);
     g.fillCircle(3, 3, 3);

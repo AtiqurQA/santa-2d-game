@@ -11,9 +11,11 @@ import {
   JUMP_BUFFER,
   JUMP_CUT,
   JUMP_SPEED,
+  START_LIVES,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from "../config";
+import { onKey } from "../input";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
 import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
 
@@ -28,12 +30,21 @@ const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
 };
 
 export const RESULTS_KEY = "results";
+export const LIVES_KEY = "lives";
+
+/** Resets the run: full lives and no gifts recorded. */
+export function startRun(registry: Phaser.Data.DataManager): void {
+  registry.set(RESULTS_KEY, []);
+  registry.set(LIVES_KEY, START_LIVES);
+}
 
 export class LevelScene extends Phaser.Scene {
   private levelIndex = 0;
   private def!: LevelDef;
   private layout!: BuiltLevel;
   private state: State = "intro";
+  private paused = false;
+  private lives = START_LIVES;
 
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -43,6 +54,9 @@ export class LevelScene extends Phaser.Scene {
   private landDust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private solids: Phaser.GameObjects.TileSprite[] = [];
+  private spikes!: Phaser.Physics.Arcade.StaticGroup;
+  private giftGroup!: Phaser.Physics.Arcade.StaticGroup;
 
   private keys!: {
     left: Phaser.Input.Keyboard.Key[];
@@ -53,14 +67,18 @@ export class LevelScene extends Phaser.Scene {
 
   private giftText!: Phaser.GameObjects.Text;
   private musicText!: Phaser.GameObjects.Text;
+  private pauseButton!: Phaser.GameObjects.Text;
   private progressFill!: Phaser.GameObjects.Rectangle;
+  private hearts: Phaser.GameObjects.Image[] = [];
+  private pauseLayer?: Phaser.GameObjects.Container;
+  /** What SPACE / tap does while an end-of-level or game-over panel is open. */
+  private panelAction?: () => void;
 
   private gifts = 0;
   private coyote = 0;
   private jumpBuffer = 0;
   private rising = false;
   private wasGrounded = true;
-  private panelOpen = false;
   private knockbackTime = 0;
   private invulnerability = 0;
 
@@ -72,13 +90,18 @@ export class LevelScene extends Phaser.Scene {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.def = LEVELS[this.levelIndex];
     this.layout = buildLevel(this.def);
+    if (typeof this.registry.get(LIVES_KEY) !== "number") startRun(this.registry);
+    this.lives = this.registry.get(LIVES_KEY) as number;
     this.state = "intro";
+    this.paused = false;
+    this.pauseLayer = undefined;
+    this.panelAction = undefined;
+    this.hearts = [];
     this.gifts = 0;
     this.coyote = 0;
     this.jumpBuffer = 0;
     this.rising = false;
     this.wasGrounded = true;
-    this.panelOpen = false;
     this.pointerHeld = false;
     this.knockbackTime = 0;
     this.invulnerability = 0;
@@ -102,11 +125,21 @@ export class LevelScene extends Phaser.Scene {
     camera.startFollow(this.player, true, 0.12, 0.1, -220, 0);
     camera.fadeIn(350, 11, 29, 43);
 
+    // Pause automatically when the window loses focus (e.g. alt-tab).
+    this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off("postupdate", this.syncElf);
+      this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur);
+      audio.setPaused(false);
+    });
+
     audio.play(this.def.song);
     this.playIntro();
   }
 
   update(_time: number, delta: number): void {
+    if (this.paused) return;
+
     const dt = Math.min(delta, 50) / 1000;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const grounded = body.blocked.down || body.touching.down;
@@ -130,10 +163,6 @@ export class LevelScene extends Phaser.Scene {
     this.backdrop.update(this.cameras.main.scrollX, delta);
     const progress = Phaser.Math.Clamp(this.player.x / this.layout.goalX, 0, 1);
     this.progressFill.width = 196 * progress;
-
-    if (this.panelOpen && this.keys.jump.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
-      this.advance();
-    }
   }
 
   // ---------------------------------------------------------------- movement
@@ -141,9 +170,6 @@ export class LevelScene extends Phaser.Scene {
   private updateMovement(dt: number, body: Phaser.Physics.Arcade.Body, grounded: boolean): void {
     const isDown = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
     const jumpHeld = isDown(this.keys.jump) || this.pointerHeld;
-    if (this.keys.jump.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
-      this.jumpBuffer = JUMP_BUFFER;
-    }
 
     // Constant run: ease toward the level's speed, faster or slower if steering.
     const left = isDown(this.keys.left);
@@ -228,6 +254,59 @@ export class LevelScene extends Phaser.Scene {
     this.tweens.add({ targets: this.elf, scaleX: 1, scaleY: 1, duration: 180, ease: "Back.out" });
   }
 
+  // ------------------------------------------------------------------- pause
+
+  private canPause(): boolean {
+    return this.state === "intro" || this.state === "running";
+  }
+
+  private onBlur = (): void => {
+    if (!this.paused && this.canPause()) this.setPaused(true);
+  };
+
+  private setPaused(paused: boolean): void {
+    if (paused === this.paused || (paused && !this.canPause())) return;
+    this.paused = paused;
+    audio.setPaused(paused);
+
+    const emitters = [this.landDust, this.trail, this.sparkle];
+    if (paused) {
+      this.physics.pause();
+      this.tweens.pauseAll();
+      this.time.paused = true;
+      this.elf.anims.pause();
+      emitters.forEach((emitter) => emitter.pause());
+      this.pointerHeld = false;
+      this.pauseLayer = this.createPauseLayer();
+    } else {
+      this.physics.resume();
+      this.tweens.resumeAll();
+      this.time.paused = false;
+      this.elf.anims.resume();
+      emitters.forEach((emitter) => emitter.resume());
+      this.pauseLayer?.destroy();
+      this.pauseLayer = undefined;
+    }
+    this.pauseButton.setText(paused ? "▶" : "II");
+  }
+
+  private createPauseLayer(): Phaser.GameObjects.Container {
+    const text = (y: number, value: string, size: number, color: string) =>
+      this.add.text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" }).setOrigin(0.5);
+    return this.add
+      .container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10, [
+        this.add.rectangle(0, 10, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.5),
+        this.add.rectangle(0, 0, 400, 210, 0xfff5d9).setStrokeStyle(5, 0x31566a),
+        text(-60, "PAUSED", 34, "#31566a").setFontStyle("bold"),
+        text(-8, "P / Esc   resume", 16, "#274c5b"),
+        text(20, "M   music on/off", 16, "#274c5b"),
+        text(48, "Q   quit to title", 16, "#274c5b"),
+        text(84, "Tap ▶ to resume", 13, "#6a8592"),
+      ])
+      .setScrollFactor(0)
+      .setDepth(50);
+  }
+
   // ------------------------------------------------------------------ events
 
   private collectGift(gift: Phaser.Physics.Arcade.Sprite): void {
@@ -270,13 +349,21 @@ export class LevelScene extends Phaser.Scene {
       this.tweens.add({ targets: this.elf, angle: -200, duration: 900 });
     }
 
-    this.banner("Oops! Try again", 0.9);
-    this.time.delayedCall(1100, () => {
-      this.cameras.main.fadeOut(250, 11, 29, 43);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () =>
-        this.scene.restart({ level: this.levelIndex }),
-      );
-    });
+    this.lives -= 1;
+    this.registry.set(LIVES_KEY, this.lives);
+    const lost = this.hearts[this.lives];
+    if (lost) {
+      this.tweens.add({ targets: lost, scale: { from: 1.8, to: 1 }, duration: 350, ease: "Back.out" });
+      lost.setTint(0x31566a).setAlpha(0.6);
+    }
+
+    if (this.lives <= 0) {
+      this.time.delayedCall(1000, () => this.showGameOver());
+      return;
+    }
+
+    this.banner(this.lives === 1 ? "Last life!" : `${this.lives} lives left`, 0.9);
+    this.time.delayedCall(1100, () => this.fadeTo(() => this.scene.restart({ level: this.levelIndex })));
   }
 
   private finish(): void {
@@ -291,57 +378,78 @@ export class LevelScene extends Phaser.Scene {
     this.time.delayedCall(250, () => {
       (this.player.body as Phaser.Physics.Arcade.Body).setVelocityY(-420);
     });
-    this.time.delayedCall(900, () => this.showPanel(results));
+    this.time.delayedCall(900, () => this.showResults(results));
   }
 
-  private showPanel(results: number[]): void {
+  private showResults(results: number[]): void {
     const total = this.layout.gifts.length;
     const ratio = this.gifts / total;
     const stars = ratio >= 1 ? 3 : ratio >= 0.75 ? 2 : ratio >= 0.4 ? 1 : 0;
-    const lastLevel = this.levelIndex === LEVELS.length - 1;
-
     const lines = [`Gifts collected: ${this.gifts} / ${total}`];
-    let title = "Level complete!";
-    let prompt = "SPACE  next level";
-    if (lastLevel) {
-      const available = LEVELS.reduce((sum, level) => sum + buildLevel(level).gifts.length, 0);
-      const collected = LEVELS.reduce((sum, _level, index) => sum + (results[index] ?? 0), 0);
-      title = "Christmas is saved!";
-      lines.push(`All levels: ${collected} / ${available} gifts`);
-      prompt = "SPACE  play again";
+
+    if (this.levelIndex < LEVELS.length - 1) {
+      this.showPanel("Level complete!", stars, lines, "SPACE  next level", () =>
+        this.fadeTo(() => this.scene.start("Level", { level: this.levelIndex + 1 })),
+      );
+      return;
     }
 
+    const available = LEVELS.reduce((sum, level) => sum + buildLevel(level).gifts.length, 0);
+    const collected = LEVELS.reduce((sum, _level, index) => sum + (results[index] ?? 0), 0);
+    lines.push(`All levels: ${collected} / ${available} gifts`);
+    this.showPanel("Christmas is saved!", stars, lines, "SPACE  play again", () => this.restartRun());
+  }
+
+  private showGameOver(): void {
+    const results = (this.registry.get(RESULTS_KEY) as number[] | undefined) ?? [];
+    const collected = results.reduce((sum, value) => sum + (value ?? 0), 0);
+    this.showPanel(
+      "Game over",
+      null,
+      [`You reached level ${this.levelIndex + 1}: ${this.def.name}`, `Gifts delivered: ${collected}`],
+      "SPACE  try again from level 1",
+      () => this.restartRun(),
+    );
+  }
+
+  private restartRun(): void {
+    startRun(this.registry);
+    this.fadeTo(() => this.scene.start("Level", { level: 0 }));
+  }
+
+  private showPanel(title: string, stars: number | null, lines: string[], prompt: string, action: () => void): void {
     const depth = 40;
-    const cx = VIEW_WIDTH / 2;
-    const cy = VIEW_HEIGHT / 2 - 10;
     this.add.rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.45).setOrigin(0).setScrollFactor(0).setDepth(depth);
-    const card = this.add.container(cx, cy).setScrollFactor(0).setDepth(depth + 1);
+    const card = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10).setScrollFactor(0).setDepth(depth + 1);
     const text = (y: number, value: string, size: number, color: string) =>
       this.add
         .text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" })
         .setOrigin(0.5);
+    const linesTop = stars === null ? -20 : 20;
     card.add([
-      this.add.rectangle(0, 0, 470, 250, 0xfff5d9).setStrokeStyle(5, 0xb6534b),
+      this.add.rectangle(0, 0, 500, 250, 0xfff5d9).setStrokeStyle(5, 0xb6534b),
       text(-82, title, 30, "#b6534b").setFontStyle("bold"),
-      text(-30, "★".repeat(stars) + "☆".repeat(3 - stars), 34, "#e0a521"),
-      ...lines.map((line, index) => text(20 + index * 26, line, 17, "#274c5b")),
-      text(92, prompt, 16, "#31566a"),
+      ...(stars === null ? [] : [text(-30, "★".repeat(stars) + "☆".repeat(3 - stars), 34, "#e0a521")]),
+      ...lines.map((line, index) => text(linesTop + index * 26, line, 17, "#274c5b")),
+      text(84, prompt, 16, "#31566a"),
+      text(106, "Esc  title screen", 13, "#6a8592"),
     ]);
     card.setScale(0.7).setAlpha(0);
     this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 320, ease: "Back.out" });
     this.time.delayedCall(350, () => {
-      this.panelOpen = true;
+      this.panelAction = action;
     });
   }
 
-  private advance(): void {
-    this.panelOpen = false;
-    const next = this.levelIndex + 1;
-    if (next >= LEVELS.length) this.registry.set(RESULTS_KEY, []);
-    this.cameras.main.fadeOut(300, 11, 29, 43);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () =>
-      this.scene.start("Level", { level: next % LEVELS.length }),
-    );
+  private runPanelAction(): void {
+    const action = this.panelAction;
+    this.panelAction = undefined;
+    action?.();
+  }
+
+  private fadeTo(next: () => void): void {
+    this.cameras.main.fadeOut(280, 11, 29, 43);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, next);
   }
 
   // ------------------------------------------------------------------- setup
@@ -432,10 +540,6 @@ export class LevelScene extends Phaser.Scene {
       .setDepth(1);
   }
 
-  private solids: Phaser.GameObjects.TileSprite[] = [];
-  private spikes!: Phaser.Physics.Arcade.StaticGroup;
-  private giftGroup!: Phaser.Physics.Arcade.StaticGroup;
-
   private createPlayer(): void {
     this.player = this.physics.add.sprite(140, GROUND_TOP - 30, "elf-idle").setVisible(false);
     this.player.setSize(18, 33).setOffset(7, 6);
@@ -443,7 +547,6 @@ export class LevelScene extends Phaser.Scene {
 
     this.elf = this.add.sprite(140, GROUND_TOP, "elf-idle").setOrigin(0.5, 1).setDepth(6);
     this.events.on("postupdate", this.syncElf);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off("postupdate", this.syncElf));
 
     this.physics.add.collider(this.player, this.solids);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
@@ -517,34 +620,60 @@ export class LevelScene extends Phaser.Scene {
       jump: add(K.SPACE, K.UP, K.W),
     };
 
-    keyboard.on("keydown-M", () => this.musicText.setText(this.musicLabel(audio.toggleMusic())));
-    keyboard.on("keydown-R", () => {
-      if (this.state === "running" || this.state === "dead") this.scene.restart({ level: this.levelIndex });
+    // Jump is event-driven so even a very quick tap (down and up within one frame) counts.
+    for (const key of ["SPACE", "UP", "W", "ENTER"]) onKey(keyboard, key, () => this.pressJump());
+    onKey(keyboard, "M", () => this.toggleMusic());
+    onKey(keyboard, "P", () => this.setPaused(!this.paused));
+    onKey(keyboard, "ESC", () => {
+      if (this.panelAction || this.state === "dead") this.scene.start("Title");
+      else this.setPaused(!this.paused);
     });
-    keyboard.on("keydown-ESC", () => this.scene.start("Title"));
+    onKey(keyboard, "Q", () => {
+      if (this.paused) this.scene.start("Title");
+    });
+    onKey(keyboard, "R", () => {
+      // Restarting is free, so only allow it mid-run (not to skip a game over).
+      if (this.state === "running" && !this.paused) this.scene.restart({ level: this.levelIndex });
+    });
 
-    // Tap or click to jump; hold for a higher jump.
-    this.input.on("pointerdown", () => {
+    // Tap or click to jump; hold for a higher jump. HUD buttons handle their own taps.
+    this.input.on("pointerdown", (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.includes(this.pauseButton) || over.includes(this.musicText)) return;
       this.pointerHeld = true;
-      if (this.panelOpen) this.advance();
-      else this.jumpBuffer = JUMP_BUFFER;
+      this.pressJump();
     });
     this.input.on("pointerup", () => {
       this.pointerHeld = false;
     });
   }
 
+  /** Jump button (key or tap): continues past an end panel, or queues a jump while running. */
+  private pressJump(): void {
+    if (this.paused) return;
+    if (this.panelAction) this.runPanelAction();
+    else if (this.state === "running") this.jumpBuffer = JUMP_BUFFER;
+  }
+
+  private toggleMusic(): void {
+    this.musicText.setText(this.musicLabel(audio.toggleMusic()));
+  }
+
   private musicLabel(on: boolean): string {
-    return on ? "♪ ON  [M]" : "♪ OFF [M]";
+    return on ? "♪ ON" : "♪ OFF";
   }
 
   private createHud(): void {
-    const hud = (object: Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth) =>
+    const hud = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(object: T) =>
       object.setScrollFactor(0).setDepth(20);
 
-    hud(this.add.image(30, 30, "gift-0").setScale(1.2));
-    this.giftText = this.add.text(50, 30, `0 / ${this.layout.gifts.length}`, HUD_STYLE).setOrigin(0, 0.5);
-    hud(this.giftText);
+    hud(this.add.image(30, 28, "gift-0").setScale(1.2));
+    this.giftText = hud(this.add.text(50, 28, `0 / ${this.layout.gifts.length}`, HUD_STYLE).setOrigin(0, 0.5));
+
+    for (let index = 0; index < START_LIVES; index += 1) {
+      const heart = hud(this.add.image(30 + index * 22, 56, "heart"));
+      if (index >= this.lives) heart.setTint(0x31566a).setAlpha(0.6);
+      this.hearts.push(heart);
+    }
 
     hud(
       this.add
@@ -552,13 +681,26 @@ export class LevelScene extends Phaser.Scene {
         .setOrigin(0.5),
     );
     hud(this.add.rectangle(VIEW_WIDTH / 2, 48, 200, 8, 0x31566a).setStrokeStyle(2, 0xfff8dc));
-    this.progressFill = this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 4, 0xffd34f).setOrigin(0, 0.5);
-    hud(this.progressFill);
+    this.progressFill = hud(this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 4, 0xffd34f).setOrigin(0, 0.5));
 
-    this.musicText = this.add
-      .text(VIEW_WIDTH - 20, 30, this.musicLabel(audio.isMusicOn), { ...HUD_STYLE, fontSize: "13px" })
-      .setOrigin(1, 0.5);
-    hud(this.musicText);
+    const button = (x: number, label: string, onTap: () => void) =>
+      hud(
+        this.add
+          .text(x, 28, label, {
+            ...HUD_STYLE,
+            fontSize: "14px",
+            backgroundColor: "#31566a",
+            padding: { x: 8, y: 4 },
+          })
+          .setOrigin(1, 0.5)
+          .setInteractive({ useHandCursor: true })
+          .on("pointerdown", onTap),
+      );
+    this.pauseButton = button(VIEW_WIDTH - 16, "II", () => this.setPaused(!this.paused));
+    this.musicText = button(VIEW_WIDTH - 60, this.musicLabel(audio.isMusicOn), () => this.toggleMusic());
+    // Keep HUD buttons above the pause overlay so they stay tappable.
+    this.pauseButton.setDepth(60);
+    this.musicText.setDepth(60);
   }
 
   private banner(message: string, holdSeconds: number): void {

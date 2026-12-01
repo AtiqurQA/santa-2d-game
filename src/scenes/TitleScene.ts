@@ -2,9 +2,10 @@ import Phaser from "phaser";
 import { audio } from "../audio";
 import { createBackdrop, type Backdrop } from "../backdrop";
 import { GROUND_DEPTH, GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
+import { onKey } from "../input";
 import { LEVELS } from "../levels";
 import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
-import { RESULTS_KEY } from "./LevelScene";
+import { startRun } from "./LevelScene";
 
 export class TitleScene extends Phaser.Scene {
   private backdrop!: Backdrop;
@@ -47,7 +48,7 @@ export class TitleScene extends Phaser.Scene {
     const style = { fontFamily: "monospace", color: "#fff8dc", stroke: "#31566a", strokeThickness: 5 };
     this.add.text(VIEW_WIDTH / 2, 170, "The Great Present Heist", { ...style, fontSize: "20px" }).setOrigin(0.5).setDepth(20);
     this.add
-      .text(VIEW_WIDTH / 2, 230, "The elf runs on its own: jump the gaps and icicles,\ngrab the gifts and reach Santa's sleigh!", {
+      .text(VIEW_WIDTH / 2, 230, "The elf runs on its own: jump the gaps and icicles,\ngrab the gifts and reach Santa's sleigh. You have 3 lives!", {
         ...style,
         fontSize: "15px",
         align: "center",
@@ -71,7 +72,7 @@ export class TitleScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     keyboard?.on("keydown-SPACE", () => this.startLevel(0));
     keyboard?.on("keydown-ENTER", () => this.startLevel(0));
-    keyboard?.on("keydown-M", () => audio.toggleMusic());
+    if (keyboard) onKey(keyboard, "M", () => audio.toggleMusic());
     keyboard?.on("keydown", (event: KeyboardEvent) => {
       const level = Number(event.key) - 1;
       if (Number.isInteger(level) && level >= 0 && level < LEVELS.length) this.startLevel(level);
@@ -90,7 +91,7 @@ export class TitleScene extends Phaser.Scene {
   private startLevel(level: number): void {
     if (this.starting) return;
     this.starting = true;
-    this.registry.set(RESULTS_KEY, []);
+    startRun(this.registry);
     this.cameras.main.fadeOut(300, 11, 29, 43);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start("Level", { level }));
   }
