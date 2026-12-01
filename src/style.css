@@ -19,8 +19,11 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(ellipse at 50% 0, #315c70 0, transparent 62%),
-    #193b50;
+    radial-gradient(circle at 12% 18%, #e8f4dc99 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 32%, #e8f4dc88 0 1px, transparent 2px),
+    radial-gradient(circle at 68% 12%, #e8f4dc88 0 1px, transparent 2px),
+    radial-gradient(ellipse at 50% 0, #32634c 0, transparent 62%),
+    #17382f;
 }
 
 #app {
@@ -34,9 +37,24 @@ body {
   text-align: center;
 }
 
+.game-heading::before {
+  display: block;
+  width: min(440px, 72%);
+  height: 18px;
+  margin: 0 auto 10px;
+  border-top: 1px solid #6c9a70;
+  background:
+    radial-gradient(circle at 10px 10px, #e55550 0 4px, transparent 4.5px),
+    radial-gradient(circle at 30px 10px, #f3d37e 0 4px, transparent 4.5px),
+    radial-gradient(circle at 50px 10px, #65b77c 0 4px, transparent 4.5px);
+  background-size: 60px 18px;
+  background-repeat: repeat-x;
+  content: "";
+}
+
 .eyebrow {
   margin: 0 0 2px;
-  color: #b7d7d9;
+  color: #e7d59e;
   font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -44,20 +62,23 @@ body {
 
 h1 {
   margin: 0;
-  color: #fff5d9;
+  color: #fff0c8;
   font-size: clamp(30px, 6vw, 46px);
   font-weight: 900;
   letter-spacing: -0.04em;
   line-height: 1.15;
-  text-shadow: 0 3px 0 #b6534b;
+  text-shadow: 0 3px 0 #a94342, 0 6px 0 #355d43;
 }
 
 main {
   overflow: hidden;
-  border: 5px solid #fff5d9;
-  border-radius: 12px;
+  border: 5px solid #efd27f;
+  border-radius: 10px;
   background: #9bd5ed;
-  box-shadow: 0 8px 0 #102c3c, 0 18px 44px #0e263566;
+  box-shadow:
+    0 0 0 4px #356347,
+    0 9px 0 #913c43,
+    0 20px 44px #0b211c99;
 }
 
 #game {
@@ -77,8 +98,9 @@ main {
   gap: clamp(18px, 6vw, 64px);
   margin: 0;
   padding: 14px 12px;
-  color: #274c5b;
-  background: #fff5d9;
+  border-top: 3px solid #3c7950;
+  color: #294d3a;
+  background: #fff4d8;
   font-size: 13px;
 }
 
@@ -92,18 +114,18 @@ main {
 kbd {
   min-width: 22px;
   padding: 2px 5px;
-  border: 1px solid #c8d6ca;
+  border: 1px solid #d5c795;
   border-radius: 4px;
   background: #ffffff;
-  box-shadow: 0 2px 0 #c8d6ca;
-  color: #31566a;
+  box-shadow: 0 2px 0 #d5c795;
+  color: #315c40;
   font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
   text-align: center;
 }
 
 footer {
   margin-top: 20px;
-  color: #b7d7d9;
+  color: #e7d59e;
   font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.12em;
   text-align: center;
