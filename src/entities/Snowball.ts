@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 
-const SNOWBALL_SPEED = 360;
+const SNOWBALL_SPEED = 520;
 
 export class Snowball extends Phaser.Physics.Arcade.Sprite {
   constructor(

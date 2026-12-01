@@ -11,7 +11,7 @@ export type SnowballLaunch = (
 ) => void;
 
 export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
-  private cooldown = 0.3;
+  private cooldown = 0.18;
   private windUp = 0;
   private static readonly NOTICE_DISTANCE = 440;
 
@@ -55,12 +55,12 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
           playerVelocityX,
           playerVelocityY,
         );
-        this.cooldown = 2.4;
+        this.cooldown = 1.8;
       }
       return;
     }
 
     this.cooldown -= delta;
-    if (this.cooldown <= 0) this.windUp = 0.55;
+    if (this.cooldown <= 0) this.windUp = 0.38;
   }
 }
