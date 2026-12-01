@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, dodge patrolling snowmen and their telegraphed snowballs, grab the presents, and reach Santa's sleigh at the end of each level. Enemy hits briefly freeze the elf; three hits cost a life. The hit counter carries across levels and resets when a life is lost. Activate a checkpoint to respawn farther ahead after losing a life; presents in that level reset on respawn.
+The elf runs on its own. Jump over pits and icicles, dodge snowmen that charge when close and throwers that fire aimed two-snowball bursts, grab the presents, and reach Santa's sleigh at the end of each level. Enemy hits briefly freeze the elf; three hits cost a life. The hit counter carries across levels and resets when a life is lost. Activate a checkpoint to respawn farther ahead after losing a life; presents in that level reset on respawn.
 
 ## Controls
 

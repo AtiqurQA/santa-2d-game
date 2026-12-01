@@ -135,7 +135,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 160 },
-      { kind: "run", length: 300, checkpoint: true },
+      { kind: "run", length: 300, throwers: 1, checkpoint: true },
     ],
   },
   {
@@ -164,7 +164,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 260, gifts: 2 },
       { kind: "steps" },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 240 },
+      { kind: "run", length: 240, throwers: 1 },
       { kind: "gap", width: 190 },
       { kind: "run", length: 240, gifts: 2 },
       { kind: "island", width: 480 },

@@ -245,7 +245,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private updateSnowmen(): void {
-    this.snowmen.forEach((snowman) => snowman.updatePatrol());
+    this.snowmen.forEach((snowman) => snowman.updatePatrol(this.player.x));
   }
 
   private onLand(): void {
