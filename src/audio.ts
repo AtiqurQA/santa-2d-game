@@ -115,6 +115,7 @@ class ChiptunePlayer {
   private current?: SongId;
   private wanted?: SongId;
   private musicOn = localStorage.getItem(MUTE_KEY) !== "1";
+  private paused = false;
 
   constructor() {
     // Browsers only allow audio after a user gesture, so unlock on the first one.
@@ -124,8 +125,16 @@ class ChiptunePlayer {
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) return;
       if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
+      else if (!this.paused) void this.ctx.resume();
     });
+  }
+
+  /** Freezes all sound (music mid-note included) while the game is paused. */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!this.ctx) return;
+    if (paused) void this.ctx.suspend();
+    else if (!document.hidden) void this.ctx.resume();
   }
 
   get isMusicOn(): boolean {
@@ -196,7 +205,7 @@ class ChiptunePlayer {
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx.state === "suspended" && !document.hidden) void this.ctx.resume();
+    if (this.ctx.state === "suspended" && !document.hidden && !this.paused) void this.ctx.resume();
     if (this.wanted && this.musicOn && this.current !== this.wanted) this.start(this.wanted);
   }
 
