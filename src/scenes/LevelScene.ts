@@ -31,11 +31,13 @@ const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
 
 export const RESULTS_KEY = "results";
 export const LIVES_KEY = "lives";
+const SNOWMAN_HITS_KEY = "snowman-hits";
 
 /** Resets the run: full lives and no gifts recorded. */
 export function startRun(registry: Phaser.Data.DataManager): void {
   registry.set(RESULTS_KEY, []);
   registry.set(LIVES_KEY, START_LIVES);
+  registry.set(SNOWMAN_HITS_KEY, 0);
 }
 
 export class LevelScene extends Phaser.Scene {
@@ -75,12 +77,15 @@ export class LevelScene extends Phaser.Scene {
   private panelAction?: () => void;
 
   private gifts = 0;
+  private snowmanHits = 0;
   private coyote = 0;
   private jumpBuffer = 0;
   private rising = false;
   private wasGrounded = true;
-  private knockbackTime = 0;
   private invulnerability = 0;
+  private freezeTime = 0;
+  private lifeLossPending = false;
+  private snowmanHitsText!: Phaser.GameObjects.Text;
 
   constructor() {
     super("Level");
@@ -90,8 +95,14 @@ export class LevelScene extends Phaser.Scene {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.def = LEVELS[this.levelIndex];
     this.layout = buildLevel(this.def);
-    if (typeof this.registry.get(LIVES_KEY) !== "number") startRun(this.registry);
+    if (
+      typeof this.registry.get(LIVES_KEY) !== "number" ||
+      typeof this.registry.get(SNOWMAN_HITS_KEY) !== "number"
+    ) {
+      startRun(this.registry);
+    }
     this.lives = this.registry.get(LIVES_KEY) as number;
+    this.snowmanHits = this.registry.get(SNOWMAN_HITS_KEY) as number;
     this.state = "intro";
     this.paused = false;
     this.pauseLayer = undefined;
@@ -103,8 +114,9 @@ export class LevelScene extends Phaser.Scene {
     this.rising = false;
     this.wasGrounded = true;
     this.pointerHeld = false;
-    this.knockbackTime = 0;
     this.invulnerability = 0;
+    this.freezeTime = 0;
+    this.lifeLossPending = false;
   }
 
   create(): void {
@@ -143,12 +155,24 @@ export class LevelScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const grounded = body.blocked.down || body.touching.down;
-    this.knockbackTime = Math.max(0, this.knockbackTime - dt);
     this.invulnerability = Math.max(0, this.invulnerability - dt);
+    this.freezeTime = Math.max(0, this.freezeTime - dt);
     this.updateSnowmen();
 
+    if (this.lifeLossPending && this.freezeTime === 0) {
+      this.lifeLossPending = false;
+      this.die(false, true);
+    }
+
     if (this.state === "running") {
-      this.updateMovement(dt, body, grounded);
+      if (this.freezeTime > 0) {
+        body.setVelocity(0, 0);
+        this.coyote = 0;
+        this.jumpBuffer = 0;
+        this.rising = false;
+      } else {
+        this.updateMovement(dt, body, grounded);
+      }
       if (this.player.y > VIEW_HEIGHT + 60) this.die(false);
       if (this.player.x >= this.layout.goalX - 40) this.finish();
     } else if (this.state === "finished" || this.state === "intro") {
@@ -177,9 +201,7 @@ export class LevelScene extends Phaser.Scene {
     const multiplier = left === right ? 1 : right ? BOOST : BRAKE;
     const target = this.def.runSpeed * multiplier;
     const blend = 1 - Math.exp(-ACCELERATION * dt);
-    if (this.knockbackTime === 0) {
-      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
-    }
+    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
 
     this.coyote = grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
@@ -216,6 +238,8 @@ export class LevelScene extends Phaser.Scene {
       this.elf.setAngle(0);
     }
     this.trail.emitting = grounded && speed > 120;
+    if (this.freezeTime > 0) this.elf.setTint(0x9bd5ed);
+    else this.elf.clearTint();
     this.elf.setAlpha(
       this.invulnerability > 0 && Math.floor(this.invulnerability * 12) % 2 === 0 ? 0.45 : 1,
     );
@@ -330,12 +354,16 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
-  private die(hitSpikes: boolean): void {
+  private die(hitSpikes: boolean, frozenBySnowman = false): void {
     if (this.state !== "running") return;
     this.state = "dead";
-    this.knockbackTime = 0;
     this.invulnerability = 0;
-    audio.sfx("hurt");
+    this.freezeTime = 0;
+    this.lifeLossPending = false;
+    this.snowmanHits = 0;
+    this.registry.set(SNOWMAN_HITS_KEY, this.snowmanHits);
+    this.snowmanHitsText.setText(`BUMPS ${this.snowmanHits}/3`);
+    if (!frozenBySnowman) audio.sfx("hurt");
     this.cameras.main.stopFollow();
     this.cameras.main.shake(220, 0.008);
     this.trail.emitting = false;
@@ -362,7 +390,12 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
-    this.banner(this.lives === 1 ? "Last life!" : `${this.lives} lives left`, 0.9);
+    const message = frozenBySnowman
+      ? "Frozen solid!"
+      : this.lives === 1
+        ? "Last life!"
+        : `${this.lives} lives left`;
+    this.banner(message, 0.9);
     this.time.delayedCall(1100, () => this.fadeTo(() => this.scene.restart({ level: this.levelIndex })));
   }
 
@@ -553,23 +586,25 @@ export class LevelScene extends Phaser.Scene {
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
     this.physics.add.overlap(this.player, this.spikes, () => this.die(true));
-    this.physics.add.overlap(this.player, this.snowmen, (_player, snowman) =>
-      this.hitSnowman(snowman as Phaser.Physics.Arcade.Sprite),
-    );
+    this.physics.add.overlap(this.player, this.snowmen, () => this.hitSnowman());
   }
 
-  private hitSnowman(snowman: Phaser.Physics.Arcade.Sprite): void {
+  private hitSnowman(): void {
     if (this.state !== "running" || this.invulnerability > 0) return;
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
-    const direction = Math.sign(this.player.x - snowman.x) || -1;
-    this.knockbackTime = 0.28;
+    this.snowmanHits += 1;
+    this.registry.set(SNOWMAN_HITS_KEY, this.snowmanHits);
+    this.snowmanHitsText.setText(`BUMPS ${this.snowmanHits}/3`);
     this.invulnerability = 1;
+    this.freezeTime = 0.65;
     this.coyote = 0;
     this.jumpBuffer = 0;
     this.rising = false;
-    body.setVelocity(direction * 300, -360);
+    body.setVelocity(0, 0);
     audio.sfx("hurt");
+
+    if (this.snowmanHits >= 3) this.lifeLossPending = true;
   }
 
   private createEffects(): void {
@@ -674,6 +709,11 @@ export class LevelScene extends Phaser.Scene {
       if (index >= this.lives) heart.setTint(0x31566a).setAlpha(0.6);
       this.hearts.push(heart);
     }
+    this.snowmanHitsText = hud(
+      this.add
+        .text(102, 56, `BUMPS ${this.snowmanHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
+        .setOrigin(0, 0.5),
+    );
 
     hud(
       this.add

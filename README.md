@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, dodge patrolling snowmen, grab the presents, and reach Santa's sleigh at the end of each level. A snowman bump knocks the elf back and grants a brief window of invulnerability.
+The elf runs on its own. Jump over pits and icicles, dodge patrolling snowmen, grab the presents, and reach Santa's sleigh at the end of each level. A snowman hit freezes the elf briefly; three hits cost a life. The bump counter carries across levels and resets when a life is lost.
 
 ## Controls
 
