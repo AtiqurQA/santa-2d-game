@@ -521,9 +521,10 @@ export class LevelScene extends Phaser.Scene {
     }
 
     this.throwers = layout.throwers.map(
-      ({ x }) => new SnowmanThrower(this, x, (startX, startY, targetX, targetY, speed) =>
-        this.launchSnowball(startX, startY, targetX, targetY, speed),
-      ),
+      ({ x }) =>
+        new SnowmanThrower(this, x, (startX, startY, targetX, targetY, velocityX, velocityY) =>
+          this.launchSnowball(startX, startY, targetX, targetY, velocityX, velocityY),
+        ),
     );
     this.checkpoints = layout.checkpoints.map(
       ({ x, respawnX }) => new Checkpoint(this, x, respawnX, respawnX === this.checkpointX),
@@ -600,8 +601,23 @@ export class LevelScene extends Phaser.Scene {
     if (this.enemyHits >= 3) this.lifeLossPending = true;
   }
 
-  private launchSnowball(x: number, y: number, targetX: number, targetY: number, playerSpeed: number): void {
-    const snowball = new Snowball(this, x, y, targetX, targetY, playerSpeed);
+  private launchSnowball(
+    x: number,
+    y: number,
+    targetX: number,
+    targetY: number,
+    playerVelocityX: number,
+    playerVelocityY: number,
+  ): void {
+    const snowball = new Snowball(
+      this,
+      x,
+      y,
+      targetX,
+      targetY,
+      playerVelocityX,
+      playerVelocityY,
+    );
     this.snowballs.add(snowball, false);
   }
 
@@ -614,7 +630,7 @@ export class LevelScene extends Phaser.Scene {
   private updateThrowers(delta: number): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     for (const thrower of this.throwers) {
-      thrower.step(delta, this.player.x, body.center.y, body.velocity.x);
+      thrower.step(delta, this.player.x, body.center.y, body.velocity.x, body.velocity.y);
     }
   }
 

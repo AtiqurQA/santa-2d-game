@@ -6,12 +6,14 @@ export type SnowballLaunch = (
   y: number,
   targetX: number,
   targetY: number,
-  playerSpeed: number,
+  playerVelocityX: number,
+  playerVelocityY: number,
 ) => void;
 
 export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
   private cooldown = 0.3;
   private windUp = 0;
+  private static readonly NOTICE_DISTANCE = 440;
 
   constructor(scene: Phaser.Scene, x: number, private readonly launch: SnowballLaunch) {
     super(scene, x, GROUND_TOP, "snowman");
@@ -24,21 +26,35 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
     body.updateFromGameObject();
   }
 
-  step(delta: number, playerX: number, playerY: number, playerSpeed: number): void {
+  step(
+    delta: number,
+    playerX: number,
+    playerY: number,
+    playerVelocityX: number,
+    playerVelocityY: number,
+  ): void {
     const distance = this.x - playerX;
+    this.setFlipX(distance > 0);
     if (distance <= 32) {
       this.windUp = 0;
       this.clearTint();
       return;
     }
-    if (distance > 520) return;
+    if (distance > SnowmanThrower.NOTICE_DISTANCE) return;
 
     if (this.windUp > 0) {
       this.windUp -= delta;
       this.setTint(Math.floor(this.scene.time.now / 90) % 2 === 0 ? 0xffd34f : 0xff8a70);
       if (this.windUp <= 0) {
         this.clearTint();
-        this.launch(this.x - 18, GROUND_TOP - 38, playerX, playerY, playerSpeed);
+        this.launch(
+          this.x - 18,
+          GROUND_TOP - 38,
+          playerX,
+          playerY,
+          playerVelocityX,
+          playerVelocityY,
+        );
         this.cooldown = 2.4;
       }
       return;
