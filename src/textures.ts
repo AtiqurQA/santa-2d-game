@@ -340,6 +340,31 @@ export function createTextures(scene: Phaser.Scene): void {
     g.fillRect(21, 33, 2, 2);
   });
 
+  bake(scene, "snowball", 16, 16, (g) => {
+    g.fillStyle(0x74bce0);
+    g.fillRect(3, 1, 10, 14);
+    g.fillRect(1, 3, 14, 10);
+    g.fillStyle(0xf4fbff);
+    g.fillRect(4, 3, 5, 4);
+    g.fillRect(2, 6, 3, 4);
+  });
+
+  bake(scene, "checkpoint", 32, 64, (g) => {
+    g.fillStyle(0x72513d);
+    g.fillRect(5, 8, 4, 53);
+    g.fillStyle(0xfff5d9);
+    g.fillRect(2, 59, 10, 4);
+    g.fillStyle(0x2f9e6b);
+    g.fillRect(9, 8, 20, 17);
+    g.fillRect(14, 25, 4, 4);
+    g.fillStyle(0xf4fbff);
+    g.fillRect(12, 12, 4, 4);
+    g.fillRect(21, 17, 4, 4);
+    g.fillStyle(0xffd34f);
+    g.fillRect(17, 12, 4, 7);
+    g.fillRect(15, 14, 8, 3);
+  });
+
   bake(scene, "candy", 24, 72, (g) => {
     g.fillStyle(0xfff7f2);
     g.fillRect(12, 14, 8, 58);
