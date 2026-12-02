@@ -340,6 +340,52 @@ export function createTextures(scene: Phaser.Scene): void {
     g.fillRect(21, 33, 2, 2);
   });
 
+  bake(scene, "snowman-boss", 80, 110, (g) => {
+    g.fillStyle(0x9bb7d5);
+    g.fillCircle(40, 84, 28);
+    g.fillCircle(40, 48, 23);
+    g.fillStyle(0xf4fbff);
+    g.fillCircle(37, 81, 25);
+    g.fillCircle(37, 45, 20);
+    // Broad scarf and its trailing end.
+    g.fillStyle(0xa92343);
+    g.fillRect(17, 61, 43, 9);
+    g.fillRect(47, 68, 8, 17);
+    g.fillStyle(0xffd34f);
+    g.fillRect(20, 64, 37, 3);
+    // Branch arms.
+    g.fillStyle(0x60452f);
+    g.fillRect(8, 64, 12, 4);
+    g.fillRect(5, 57, 4, 10);
+    g.fillRect(60, 64, 12, 4);
+    g.fillRect(69, 57, 4, 10);
+    // Crowned top hat.
+    g.fillStyle(0x26354f);
+    g.fillRect(21, 19, 38, 6);
+    g.fillRect(27, 4, 27, 17);
+    g.fillStyle(0xd6334a);
+    g.fillRect(27, 16, 27, 5);
+    g.fillStyle(0xffd34f);
+    g.fillRect(35, 7, 11, 6);
+    g.fillRect(39, 3, 4, 14);
+    // Face and carrot nose.
+    g.fillStyle(0x302a31);
+    g.fillRect(29, 39, 5, 5);
+    g.fillRect(46, 39, 5, 5);
+    g.fillTriangle(50, 46, 67, 50, 50, 54);
+    g.fillStyle(0x9f542d);
+    g.fillRect(30, 52, 4, 3);
+    g.fillRect(38, 56, 4, 3);
+    g.fillRect(46, 52, 4, 3);
+    // Coal buttons and gold shoulder epaulettes.
+    g.fillStyle(0x302a31);
+    g.fillRect(34, 76, 6, 6);
+    g.fillRect(34, 90, 6, 6);
+    g.fillStyle(0xffd34f);
+    g.fillRect(17, 72, 6, 5);
+    g.fillRect(57, 72, 6, 5);
+  });
+
   bake(scene, "snowball", 16, 16, (g) => {
     g.fillStyle(0x74bce0);
     g.fillRect(3, 1, 10, 14);

@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, dodge snowmen that charge when close and throwers that fire aimed two-snowball bursts, grab the presents, and reach Santa's sleigh at the end of each level. Enemy hits briefly freeze the elf; three hits cost a life. The hit counter carries across levels and resets when a life is lost. Activate a checkpoint to respawn farther ahead after losing a life; presents in that level reset on respawn.
+The elf runs on its own. Jump over pits and icicles, dodge snowmen that charge when close and throwers that fire aimed two-snowball bursts, grab the presents, and reach Santa's sleigh at the end of each level. The final level ends with a Snow King boss: stomp its head three times while dodging charges, snowballs, and falling icicles to open the route to the sleigh. Enemy hits briefly freeze the elf; three hits cost a life. The hit counter carries across levels and resets when a life is lost. Activate a checkpoint to respawn farther ahead after losing a life; presents in that level reset on respawn.
 
 ## Controls
 
@@ -37,7 +37,7 @@ You get 3 shared lives for the whole run, shown as hearts. Falling into a pit, h
 ## Code layout
 
 - `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk to place them.
-- `src/entities/` — reusable `Elf`, patrolling `Snowman`, snowball-throwing snowman, projectile and checkpoint classes.
+- `src/entities/` — reusable `Elf`, patrolling and throwing snowmen, three-stomp Snow King boss, projectile and checkpoint classes.
 - `src/config.ts` — starting lives and movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/input.ts` — de-duplicates Phaser key events to keep toggles from firing twice.
 - `src/audio.ts` — Web Audio chiptune player and sound effects. The carols are public domain and written as note strings, e.g. `"E5/1 G5/0.5"`.

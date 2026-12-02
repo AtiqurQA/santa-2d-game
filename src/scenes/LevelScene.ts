@@ -19,6 +19,7 @@ import {
 import { Checkpoint } from "../entities/Checkpoint";
 import { Elf } from "../entities/Elf";
 import { Snowball } from "../entities/Snowball";
+import { SnowmanBoss } from "../entities/SnowmanBoss";
 import { Snowman } from "../entities/Snowman";
 import { SnowmanThrower } from "../entities/SnowmanThrower";
 import { onKey } from "../input";
@@ -26,6 +27,16 @@ import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
 import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
+type BossPhase =
+  | "dormant"
+  | "rest"
+  | "charge-warning"
+  | "charging"
+  | "snowball-warning"
+  | "volley"
+  | "icicle-warning"
+  | "recover"
+  | "defeated";
 
 const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   fontFamily: "monospace",
@@ -72,6 +83,18 @@ export class LevelScene extends Phaser.Scene {
   private throwers: SnowmanThrower[] = [];
   private checkpoints: Checkpoint[] = [];
   private snowballs!: Phaser.Physics.Arcade.Group;
+  private boss?: SnowmanBoss;
+  private bossGate?: Phaser.GameObjects.Rectangle;
+  private bossGateLabel?: Phaser.GameObjects.Text;
+  private bossHealthBackground?: Phaser.GameObjects.Rectangle;
+  private bossHealthFill?: Phaser.GameObjects.Rectangle;
+  private bossHealthLabel?: Phaser.GameObjects.Text;
+  private bossPhase: BossPhase = "dormant";
+  private bossPhaseTimer = 0;
+  private bossAttackIndex = 0;
+  private bossShotsRemaining = 0;
+  private bossShotTimer = 0;
+  private bossStompCooldown = 0;
   private checkpointX = 140;
   private backdrop!: Backdrop;
   private landDust!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -139,6 +162,18 @@ export class LevelScene extends Phaser.Scene {
     this.invulnerability = 0;
     this.freezeTime = 0;
     this.lifeLossPending = false;
+    this.boss = undefined;
+    this.bossGate = undefined;
+    this.bossGateLabel = undefined;
+    this.bossHealthBackground = undefined;
+    this.bossHealthFill = undefined;
+    this.bossHealthLabel = undefined;
+    this.bossPhase = "dormant";
+    this.bossPhaseTimer = 0;
+    this.bossAttackIndex = 0;
+    this.bossShotsRemaining = 0;
+    this.bossShotTimer = 0;
+    this.bossStompCooldown = 0;
   }
 
   create(): void {
@@ -178,6 +213,7 @@ export class LevelScene extends Phaser.Scene {
     const grounded = body.blocked.down || body.touching.down;
     this.invulnerability = Math.max(0, this.invulnerability - dt);
     this.freezeTime = Math.max(0, this.freezeTime - dt);
+    this.bossStompCooldown = Math.max(0, this.bossStompCooldown - dt);
     this.updateSnowmen();
 
     if (this.lifeLossPending && this.freezeTime === 0) {
@@ -187,6 +223,7 @@ export class LevelScene extends Phaser.Scene {
 
     if (this.state === "running") {
       this.updateThrowers(dt);
+      this.updateBoss(dt);
       this.cleanupSnowballs();
       if (this.freezeTime > 0) {
         body.setVelocity(0, 0);
@@ -197,7 +234,12 @@ export class LevelScene extends Phaser.Scene {
         this.updateMovement(dt, body, grounded);
       }
       if (this.player.y > VIEW_HEIGHT + 60) this.die(false);
-      if (this.player.x >= this.layout.goalX - 40) this.finish();
+      if (
+        this.player.x >= this.layout.goalX - 40 &&
+        (!this.boss || this.boss.defeated)
+      ) {
+        this.finish();
+      }
     } else if (this.state === "finished" || this.state === "intro") {
       body.setVelocityX(body.velocity.x * Math.exp(-dt * 6));
     }
@@ -539,6 +581,31 @@ export class LevelScene extends Phaser.Scene {
     }
     this.solids = solids;
 
+    if (layout.bossX !== undefined) {
+      this.boss = new SnowmanBoss(this, layout.bossX);
+      this.bossGate = this.add
+        .rectangle(layout.bossX + 150, GROUND_TOP - 97, 18, 194, 0x7ccfe8, 0.8)
+        .setStrokeStyle(3, 0xf4fbff)
+        .setDepth(6);
+      this.physics.add.existing(this.bossGate, true);
+      this.bossGateLabel = this.add
+        .text(layout.bossX + 150, GROUND_TOP - 205, "STOMP THE SNOW KING", {
+          ...HUD_STYLE,
+          fontSize: "12px",
+          color: "#b9edff",
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      this.add
+        .text(layout.bossX, GROUND_TOP - 126, "SNOW KING", {
+          ...HUD_STYLE,
+          fontSize: "13px",
+          color: "#ffe59a",
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+    }
+
     this.snowmen = [];
     for (const spawn of layout.snowmen) {
       const snowman = new Snowman(this, spawn);
@@ -591,6 +658,10 @@ export class LevelScene extends Phaser.Scene {
     this.player = this.elf.physicsBody;
 
     this.physics.add.collider(this.player, this.solids);
+    if (this.boss) {
+      this.physics.add.collider(this.player, this.boss, () => this.handleBossContact());
+    }
+    if (this.bossGate) this.physics.add.collider(this.player, this.bossGate);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
@@ -650,6 +721,220 @@ export class LevelScene extends Phaser.Scene {
   private hitSnowball(snowball: Snowball): void {
     if (!snowball.active) return;
     snowball.destroy();
+    this.takeEnemyHit();
+  }
+
+  private updateBoss(delta: number): void {
+    const boss = this.boss;
+    if (!boss || boss.defeated) return;
+
+    if (this.bossPhase === "dormant") {
+      if (this.player.x < boss.homeX - 440) return;
+      this.bossPhase = "rest";
+      this.bossPhaseTimer = 0.7;
+      this.bossHealthLabel?.setVisible(true);
+      this.bossHealthBackground?.setVisible(true);
+      this.bossHealthFill?.setVisible(true);
+      this.banner("THE SNOW KING!", 0.6);
+    }
+
+    boss.setFlipX(this.player.x < boss.x);
+    switch (this.bossPhase) {
+      case "rest":
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) this.beginBossAttack();
+        break;
+      case "charge-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0xff8291 : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          const direction = this.player.x < boss.x ? -1 : 1;
+          boss.setFlipX(direction < 0);
+          boss.setVelocityX(direction * 390);
+          this.bossPhase = "charging";
+          this.bossPhaseTimer = 0.58;
+        }
+        break;
+      case "charging": {
+        this.bossPhaseTimer -= delta;
+        const reachedLimit =
+          boss.x <= boss.homeX - 190 ||
+          boss.x >= boss.homeX + 100 ||
+          Math.abs(this.player.x - boss.x) < 56;
+        if (this.bossPhaseTimer <= 0 || reachedLimit) {
+          boss.setVelocityX(0);
+          boss.clearTint();
+          this.bossPhase = "recover";
+          this.bossPhaseTimer = 0.55;
+          this.bossAttackIndex += 1;
+        }
+        break;
+      }
+      case "snowball-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0x84d8ff : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          boss.clearTint();
+          this.bossPhase = "volley";
+          this.bossShotsRemaining = 3;
+          this.bossShotTimer = 0;
+        }
+        break;
+      case "volley":
+        this.bossShotTimer -= delta;
+        if (this.bossShotTimer <= 0 && this.bossShotsRemaining > 0) {
+          this.fireBossSnowball();
+          this.bossShotsRemaining -= 1;
+          this.bossShotTimer = 0.34;
+          if (this.bossShotsRemaining === 0) {
+            this.bossPhase = "recover";
+            this.bossPhaseTimer = 0.55;
+            this.bossAttackIndex += 1;
+          }
+        }
+        break;
+      case "icicle-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0x84d8ff : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          boss.clearTint();
+          this.dropBossIcicles();
+          this.bossPhase = "recover";
+          this.bossPhaseTimer = 0.65;
+          this.bossAttackIndex += 1;
+        }
+        break;
+      case "recover":
+        boss.setVelocityX(0);
+        boss.clearTint();
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          this.bossPhase = "rest";
+          this.bossPhaseTimer = 0.35;
+        }
+        break;
+      case "defeated":
+        break;
+    }
+  }
+
+  private beginBossAttack(): void {
+    switch (this.bossAttackIndex % 3) {
+      case 0:
+        this.bossPhase = "charge-warning";
+        this.bossPhaseTimer = 0.58;
+        break;
+      case 1:
+        this.bossPhase = "snowball-warning";
+        this.bossPhaseTimer = 0.46;
+        break;
+      default:
+        this.bossPhase = "icicle-warning";
+        this.bossPhaseTimer = 0.62;
+        break;
+    }
+  }
+
+  private fireBossSnowball(): void {
+    const boss = this.boss;
+    if (!boss) return;
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const direction = this.player.x < boss.x ? -1 : 1;
+    this.launchSnowball(
+      boss.x + direction * 38,
+      GROUND_TOP - 58,
+      this.player.x,
+      playerBody.center.y,
+      playerBody.velocity.x,
+      playerBody.velocity.y,
+    );
+  }
+
+  private dropBossIcicles(): void {
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const playerSpeed = Phaser.Math.Clamp(playerBody.velocity.x, -120, 180);
+
+    for (let index = 0; index < 3; index += 1) {
+      const fallDelay = 150 + index * 170;
+      const impactTime = fallDelay / 1000 + 0.3;
+      const targetX = Phaser.Math.Clamp(
+        this.player.x + playerSpeed * impactTime,
+        (this.boss?.homeX ?? this.player.x) - 190,
+        (this.boss?.homeX ?? this.player.x) + 190,
+      );
+      const marker = this.add
+        .rectangle(targetX, GROUND_TOP - 4, 34, 5, 0xff5d73, 0.95)
+        .setDepth(4);
+      this.tweens.add({ targets: marker, alpha: 0.2, duration: 100, yoyo: true, repeat: -1 });
+
+      this.time.delayedCall(fallDelay, () => {
+        marker.destroy();
+        if (this.state !== "running" || this.boss?.defeated) return;
+
+        const icicle = this.physics.add
+          .sprite(targetX, GROUND_TOP - 210, "spike")
+          .setFlipY(true)
+          .setDepth(6);
+        const icicleBody = icicle.body as Phaser.Physics.Arcade.Body;
+        icicleBody.setAllowGravity(false).setSize(16, 20).setVelocityY(700);
+        this.physics.add.overlap(this.player, icicle, () => {
+          if (!icicle.active) return;
+          icicle.destroy();
+          this.takeEnemyHit();
+        });
+        this.physics.add.collider(icicle, this.solids, () => icicle.destroy());
+        this.time.delayedCall(1500, () => icicle.destroy());
+      });
+    }
+  }
+
+  private handleBossContact(): void {
+    const boss = this.boss;
+    if (!boss || boss.defeated || this.state !== "running") return;
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const bossBody = boss.body as Phaser.Physics.Arcade.Body;
+    const stompedFromAbove =
+      (playerBody.blocked.down || playerBody.touching.down) && bossBody.touching.up;
+
+    if (stompedFromAbove && this.bossStompCooldown === 0) {
+      this.bossStompCooldown = 0.6;
+      playerBody.setVelocityY(-420);
+      boss.setVelocityX(0);
+      const hitsRemaining = boss.stomp();
+      if (this.bossHealthFill) this.bossHealthFill.width = 224 * (hitsRemaining / 3);
+      boss.setTint(hitsRemaining === 0 ? 0xffd34f : 0x9be8ff);
+      audio.sfx("gift");
+
+      if (hitsRemaining === 0) {
+        this.bossPhase = "defeated";
+        this.bossHealthLabel?.setText("SNOW KING DEFEATED — SLEIGH AHEAD");
+        const gateBody = this.bossGate?.body as Phaser.Physics.Arcade.StaticBody | undefined;
+        if (gateBody) gateBody.enable = false;
+        if (this.bossGate) {
+          this.tweens.add({
+            targets: this.bossGate,
+            y: this.bossGate.y - 42,
+            alpha: 0,
+            duration: 420,
+            onComplete: () => this.bossGate?.destroy(),
+          });
+        }
+        this.bossGateLabel?.destroy();
+        this.banner("BOSS DEFEATED!", 0.55);
+      } else {
+        this.bossPhase = "recover";
+        this.bossPhaseTimer = 0.6;
+        this.bossAttackIndex += 1;
+        this.time.delayedCall(220, () => {
+          if (boss.active && !boss.defeated) boss.clearTint();
+        });
+        this.banner(`${hitsRemaining} STOMPS LEFT`, 0.3);
+      }
+      return;
+    }
+
     this.takeEnemyHit();
   }
 
@@ -795,6 +1080,28 @@ export class LevelScene extends Phaser.Scene {
     );
     hud(this.add.rectangle(VIEW_WIDTH / 2, 48, 200, 8, 0x31566a).setStrokeStyle(2, 0xfff8dc));
     this.progressFill = hud(this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 4, 0xffd34f).setOrigin(0, 0.5));
+
+    if (this.boss) {
+      this.bossHealthLabel = hud(
+        this.add
+          .text(VIEW_WIDTH / 2, 78, "SNOW KING", {
+            ...HUD_STYLE,
+            fontSize: "13px",
+            color: "#b9edff",
+          })
+          .setOrigin(0.5)
+          .setVisible(false),
+      );
+      this.bossHealthBackground = hud(
+        this.add
+          .rectangle(VIEW_WIDTH / 2, 98, 232, 12, 0x31566a)
+          .setStrokeStyle(2, 0xfff8dc)
+          .setVisible(false),
+      );
+      this.bossHealthFill = hud(
+        this.add.rectangle(VIEW_WIDTH / 2 - 112, 98, 224, 8, 0xd6334a).setOrigin(0, 0.5).setVisible(false),
+      );
+    }
 
     const button = (x: number, label: string, onTap: () => void) =>
       hud(

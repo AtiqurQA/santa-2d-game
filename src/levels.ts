@@ -38,6 +38,7 @@ export interface LevelDef {
   song: SongId;
   theme: Theme;
   chunks: Chunk[];
+  boss?: boolean;
 }
 
 export interface Rect {
@@ -49,6 +50,7 @@ export interface Rect {
 export interface BuiltLevel {
   width: number;
   goalX: number;
+  bossX?: number;
   ground: { x: number; w: number }[];
   platforms: Rect[];
   spikes: number[];
@@ -142,6 +144,7 @@ export const LEVELS: LevelDef[] = [
     name: "North Pole at Night",
     runSpeed: 290,
     song: "wish",
+    boss: true,
     theme: {
       skyTop: "#081230",
       skyBottom: "#2e4479",
@@ -306,6 +309,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
 
   // Final stretch with Santa's sleigh waiting at the end.
   addGround(x, 760);
+  if (def.boss) level.bossX = x + 250;
   level.goalX = x + 460;
   level.width = x + 760;
   return level;
