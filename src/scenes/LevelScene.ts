@@ -149,6 +149,7 @@ export class LevelScene extends Phaser.Scene {
   private freezeTime = 0;
   private lifeLossPending = false;
   private enemyHitsText!: Phaser.GameObjects.Text;
+  private steeringMode: "normal" | "boost" | "brake" = "normal";
 
   constructor() {
     super("Level");
@@ -295,6 +296,8 @@ export class LevelScene extends Phaser.Scene {
     if (this.inBossFight()) {
       // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
       // Right moves forward, left moves backward (to line up stomps), nothing pressed = stand still.
+      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
+
       const target =
         left === right
           ? 0
@@ -307,6 +310,8 @@ export class LevelScene extends Phaser.Scene {
       // Constant run: ease toward the level's speed, faster or slower if steering.
       const backwards = BRAKE;
       const multiplier = left === right ? 1 : right ? BOOST : backwards;
+      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
+
       const target = this.def.runSpeed * multiplier;
       const blend = 1 - Math.exp(-ACCELERATION * dt);
       body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
@@ -339,7 +344,27 @@ export class LevelScene extends Phaser.Scene {
       this.freezeTime > 0,
       this.invulnerability,
     );
+
+    const boosting = this.steeringMode === "boost";
+    const braking = this.steeringMode === "brake";
+
     this.trail.emitting = grounded && speed > 120;
+
+    // Make the dust trail visually reflect steering: more intense when boosting,
+    // softer when braking, default in normal auto-run.
+    if (boosting) {
+      this.trail.setSpeedX({ min: -140, max: -60 });
+      this.trail.setFrequency(45);
+      this.trail.setScale({ start: 1.0, end: 0 });
+    } else if (braking) {
+      this.trail.setSpeedX({ min: -60, max: -20 });
+      this.trail.setFrequency(95);
+      this.trail.setScale({ start: 0.5, end: 0 });
+    } else {
+      this.trail.setSpeedX({ min: -90, max: -30 });
+      this.trail.setFrequency(70);
+      this.trail.setScale({ start: 0.8, end: 0 });
+    }
   }
 
   private updateSnowmen(): void {
