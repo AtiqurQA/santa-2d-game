@@ -6,6 +6,7 @@ import {
   BOOST,
   BRAKE,
   COYOTE_TIME,
+  GRAVITY,
   GROUND_DEPTH,
   GROUND_TOP,
   JUMP_BUFFER,
@@ -30,7 +31,9 @@ import {
   consumeShield,
   createPowerUpState,
   isPowerUpKind,
+  landsWithin,
   tickPowerUps,
+  type LandingSurface,
   type PowerUpKind,
   type PowerUpState,
 } from "../powerUps";
@@ -382,7 +385,9 @@ export class LevelScene extends Phaser.Scene {
     }
 
     let jumped = this.jumpBuffer > 0 && this.coyote > 0;
-    if (!jumped && this.jumpBuffer > 0) {
+    // A press just before touchdown stays buffered and becomes a normal jump on landing,
+    // so only spend the hot-cocoa double jump when no landing is coming in time.
+    if (!jumped && this.jumpBuffer > 0 && !this.landingWithin(body, this.jumpBuffer)) {
       const extraJump = consumeDoubleJump(this.powerUpState);
       if (extraJump.consumed) {
         this.powerUpState = extraJump.state;
@@ -405,6 +410,21 @@ export class LevelScene extends Phaser.Scene {
       if (body.velocity.y < 0) body.setVelocityY(body.velocity.y * JUMP_CUT);
       this.rising = false;
     }
+  }
+
+  private landingWithin(body: Phaser.Physics.Arcade.Body, seconds: number): boolean {
+    const surfaces: LandingSurface[] = [...this.solids, ...this.movingPlatforms].map((tile) => {
+      const surface = tile.body as Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody;
+      return { left: surface.left, right: surface.right, top: surface.top, velocityY: surface.velocity.y };
+    });
+    const falling = {
+      left: body.left,
+      right: body.right,
+      bottom: body.bottom,
+      velocityX: body.velocity.x,
+      velocityY: body.velocity.y,
+    };
+    return landsWithin(falling, surfaces, seconds, GRAVITY);
   }
 
   private updateElfVisual(body: Phaser.Physics.Arcade.Body, grounded: boolean): void {
