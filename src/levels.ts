@@ -1,4 +1,4 @@
-import { GROUND_TOP } from "./config";
+import { GRAVITY, GROUND_TOP, JUMP_SPEED } from "./config";
 import type { SongId } from "./audio";
 
 export interface Theme {
@@ -39,6 +39,8 @@ export interface Spawn {
   x: number;
   y?: number;
   kind: SpawnKind;
+  /** How far an enemy walks either side of x (default 70). */
+  patrol?: number;
 }
 
 export interface LevelDef {
@@ -79,6 +81,14 @@ const GIFT_GROUND_Y = GROUND_TOP - 22;
 const GIFT_AIR_Y = GROUND_TOP - 115;
 const GIFT_PEAK_Y = GROUND_TOP - 150;
 const SPAWN_PATROL_RANGE = 70;
+/** Clear ground needed after a pit before an enemy, so a jump doesn't land on it. */
+const LANDING_ROOM = 140;
+/** Clear ground needed between an enemy and the next pit, beyond one full jump. */
+const TAKEOFF_ROOM = 20;
+/** Roughly half an enemy's width, added to the margins above. */
+const ENEMY_HALF_WIDTH = 16;
+/** Smallest patrol, so a boxed-in enemy waddles instead of jittering. */
+const MIN_PATROL = 12;
 /** How far a moving platform travels above and below its resting height. */
 const MOVING_PLATFORM_TRAVEL = 80;
 
@@ -117,7 +127,7 @@ export const LEVELS: LevelDef[] = [
     ],
     spawns: [
       { kind: "gift", x: 1650 },
-      { kind: "snowman", x: 1740 },
+      { kind: "snowman", x: 2000 },
     ],
   },
   {
@@ -139,12 +149,12 @@ export const LEVELS: LevelDef[] = [
       { kind: "gap", width: 150 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 260, throwers: 1 },
+      { kind: "run", length: 260 },
       { kind: "gap", width: 160 },
       { kind: "high", length: 400, gifts: 4 },
       { kind: "steps" },
       { kind: "gap", width: 150 },
-      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
+      { kind: "run", length: 300, gifts: 2 },
       { kind: "island", width: 420, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 3 },
@@ -154,14 +164,14 @@ export const LEVELS: LevelDef[] = [
       { kind: "island", width: 440, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 400, gifts: 3 },
+      { kind: "run", length: 400, gifts: 3, snowmen: 1 },
       { kind: "gap", width: 160 },
       { kind: "run", length: 300, throwers: 1, checkpoint: true },
     ],
     spawns: [
       { kind: "gift", x: 1400 },
-      { kind: "snowman", x: 1460 },
-      { kind: "toy-soldier", x: 1900 },
+      { kind: "snowman", x: 2350 },
+      { kind: "toy-soldier", x: 1990 },
     ],
   },
   {
@@ -182,33 +192,34 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
       { kind: "gap", width: 170 },
-      { kind: "run", length: 240, gifts: 2, snowmen: 1 },
+      { kind: "run", length: 240, gifts: 2 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 220, checkpoint: true },
       { kind: "gap", width: 180 },
       { kind: "high", length: 360, gifts: 3 },
       { kind: "island", width: 460, moving: true },
-      { kind: "run", length: 260, gifts: 2 },
+      { kind: "run", length: 260, gifts: 2, snowmen: 1 },
       { kind: "steps" },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 240, throwers: 1 },
+      { kind: "run", length: 240 },
       { kind: "gap", width: 190 },
       { kind: "run", length: 240, gifts: 2 },
       { kind: "island", width: 480, moving: true },
-      { kind: "run", length: 300, gifts: 2 },
+      { kind: "run", length: 300, gifts: 2, throwers: 1 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 220 },
       { kind: "gap", width: 200 },
       { kind: "high", length: 400, gifts: 4 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 260, throwers: 1 },
+      { kind: "run", length: 260 },
       { kind: "gap", width: 180 },
-      { kind: "run", length: 300, gifts: 3, snowmen: 1 },
+      // No snowman here: the boss fight starts on this stretch.
+      { kind: "run", length: 300, gifts: 3 },
     ],
     spawns: [
       { kind: "gift", x: 1400 },
-      { kind: "snowman", x: 1470 },
-      { kind: "toy-soldier", x: 1940 },
+      { kind: "snowman", x: 3110 },
+      { kind: "toy-soldier", x: 6293, patrol: 30 },
     ],
   },
 ];
@@ -269,17 +280,24 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     }
   };
 
-  for (const chunk of def.chunks) {
+  const reach = jumpReach(def.runSpeed);
+
+  def.chunks.forEach((chunk, chunkIndex) => {
     switch (chunk.kind) {
-      case "run":
+      case "run": {
         addGround(x, chunk.length);
         addDecor(x, chunk.length);
         row(level.gifts, x, chunk.length, chunk.gifts ?? 0, GIFT_GROUND_Y);
+        // Keep enemies on the part of the run where they can be jumped safely:
+        // not where you land from a pit, and with a full jump of room before the next one.
+        const zone = enemyZone(def.chunks[chunkIndex - 1], def.chunks[chunkIndex + 1], chunk, reach);
+        const zoneStart = x + zone.start;
+        const zoneLength = Math.max(0, chunk.length - zone.start - zone.end);
         const snowmen = chunk.snowmen ?? 0;
-        const spacing = chunk.length / (snowmen + 1);
+        const spacing = zoneLength / (snowmen + 1);
         for (let index = 0; index < snowmen; index += 1) {
-          const enemyX = x + spacing * (index + 1);
-          const patrolRange = Math.min(90, spacing * 0.35);
+          const enemyX = zoneStart + spacing * (index + 1);
+          const patrolRange = Math.max(MIN_PATROL, Math.min(90, spacing * 0.35));
           level.snowmen.push({
             x: enemyX,
             left: enemyX - patrolRange,
@@ -287,9 +305,9 @@ export function buildLevel(def: LevelDef): BuiltLevel {
           });
         }
         const throwers = chunk.throwers ?? 0;
-        const throwerSpacing = chunk.length / (throwers + 1);
+        const throwerSpacing = zoneLength / (throwers + 1);
         for (let index = 0; index < throwers; index += 1) {
-          level.throwers.push({ x: x + throwerSpacing * (index + 1) });
+          level.throwers.push({ x: zoneStart + throwerSpacing * (index + 1) });
         }
         if (chunk.checkpoint) {
           const checkpointX = x + chunk.length - 72;
@@ -297,6 +315,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         }
         x += chunk.length;
         break;
+      }
       case "high":
         addGround(x, chunk.length);
         row(level.gifts, x, chunk.length, chunk.gifts, GIFT_AIR_Y);
@@ -341,29 +360,24 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         } else {
           level.platforms.push(platform);
         }
-        row(level.gifts, platform.x, platform.w, 2, platform.y - 22);
+        // Moving platforms rise 80px, so float their gifts at the top of the ride.
+        const giftY = (chunk.moving ? restY - MOVING_PLATFORM_TRAVEL : restY) - 22;
+        row(level.gifts, platform.x, platform.w, 2, giftY);
         x += chunk.width;
         break;
       }
     }
-  }
+  });
 
   // Explicit spawn points, placed independently of the chunk layout above.
   for (const spawn of def.spawns ?? []) {
     if (spawn.kind === "gift") {
       level.gifts.push({ x: spawn.x, y: spawn.y ?? GIFT_GROUND_Y });
-    } else if (spawn.kind === "snowman") {
-      level.snowmen.push({
-        x: spawn.x,
-        left: spawn.x - SPAWN_PATROL_RANGE,
-        right: spawn.x + SPAWN_PATROL_RANGE,
-      });
     } else {
-      level.toySoldiers.push({
-        x: spawn.x,
-        left: spawn.x - SPAWN_PATROL_RANGE,
-        right: spawn.x + SPAWN_PATROL_RANGE,
-      });
+      const patrol = spawn.patrol ?? SPAWN_PATROL_RANGE;
+      const enemy = { x: spawn.x, left: spawn.x - patrol, right: spawn.x + patrol };
+      if (spawn.kind === "snowman") level.snowmen.push(enemy);
+      else level.toySoldiers.push(enemy);
     }
   }
 
@@ -373,4 +387,66 @@ export function buildLevel(def: LevelDef): BuiltLevel {
   level.goalX = x + 460;
   level.width = x + 760;
   return level;
+}
+
+/** Horizontal distance of a full jump at this run speed (back to the same height). */
+export function jumpReach(runSpeed: number): number {
+  return ((2 * JUMP_SPEED) / GRAVITY) * runSpeed;
+}
+
+const isPit = (chunk?: Chunk) => chunk?.kind === "gap" || chunk?.kind === "island";
+
+/** Margins (from the start and end of a run chunk) to keep enemies out of. */
+function enemyZone(previous: Chunk | undefined, next: Chunk | undefined, run: Chunk, reach: number) {
+  // Spikes chunks already have SPIKE_PADDING of flat ground on each side.
+  const start = isPit(previous)
+    ? LANDING_ROOM
+    : previous?.kind === "spikes"
+      ? Math.max(TAKEOFF_ROOM, LANDING_ROOM - SPIKE_PADDING)
+      : TAKEOFF_ROOM;
+  let end = isPit(next)
+    ? reach + TAKEOFF_ROOM
+    : next?.kind === "spikes"
+      ? Math.max(TAKEOFF_ROOM, reach + TAKEOFF_ROOM - SPIKE_PADDING)
+      : TAKEOFF_ROOM;
+  // Leave the checkpoint flag (near the end of the run) clear, so you never respawn into an enemy.
+  if (run.kind === "run" && run.checkpoint) end = Math.max(end, 160);
+  return { start: start + ENEMY_HALF_WIDTH, end: end + ENEMY_HALF_WIDTH };
+}
+
+/**
+ * Lists enemies placed where a player can't get past them fairly: so close after
+ * a pit or spikes that the landing hits them, or so close before one that jumping
+ * them drops you in. Checked in development (see main.ts).
+ */
+export function findUnsafeEnemies(def: LevelDef, level = buildLevel(def)): string[] {
+  const reach = jumpReach(def.runSpeed);
+  const hazards: { start: number; end: number; what: string }[] = [];
+  for (let index = 1; index < level.ground.length; index += 1) {
+    const before = level.ground[index - 1];
+    hazards.push({ start: before.x + before.w, end: level.ground[index].x, what: "pit" });
+  }
+  for (const spike of level.spikes) hazards.push({ start: spike, end: spike + SPIKE_WIDTH, what: "spikes" });
+
+  const enemies = [
+    ...level.snowmen.map((e) => ({ what: "snowman", left: e.left - 13, right: e.right + 13 })),
+    ...level.toySoldiers.map((e) => ({ what: "toy soldier", left: e.left - 14, right: e.right + 14 })),
+    ...level.throwers.map((e) => ({ what: "snowball thrower", left: e.x - 16, right: e.x + 16 })),
+  ];
+  const problems: string[] = [];
+  for (const enemy of enemies) {
+    const at = `${def.name}: ${enemy.what} at x≈${Math.round((enemy.left + enemy.right) / 2)}`;
+    for (const hazard of hazards) {
+      if (hazard.start < enemy.right && hazard.end > enemy.left) {
+        problems.push(`${at} patrols over a ${hazard.what}`);
+      } else if (hazard.start >= enemy.right && hazard.start - enemy.right < reach + TAKEOFF_ROOM - MIN_PATROL - 2) {
+        problems.push(
+          `${at} is only ${Math.round(hazard.start - enemy.right)}px before a ${hazard.what} (needs ${Math.round(reach + TAKEOFF_ROOM)})`,
+        );
+      } else if (hazard.end <= enemy.left && enemy.left - hazard.end < LANDING_ROOM - MIN_PATROL - 2) {
+        problems.push(`${at} is only ${Math.round(enemy.left - hazard.end)}px after a ${hazard.what} (needs ${LANDING_ROOM})`);
+      }
+    }
+  }
+  return problems;
 }

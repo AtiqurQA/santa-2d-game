@@ -17,7 +17,7 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 | --- | --- |
 | **Space**, **W**, **↑**, or tap | Jump (hold for a higher jump) |
 | **→** / **D** | Speed up |
-| **←** / **A** | Slow down |
+| **←** / **A** | Slow down (walk backwards during the Snow King fight) |
 | **M** | Music on/off (remembered between visits) |
 | **R** | Restart level from the last checkpoint |
 | **P** / **Esc** (or the **II** button) | Pause / resume |
@@ -34,13 +34,15 @@ Each level is faster than the last. Collect gifts to earn up to three stars; col
 
 You get 3 shared lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 
+**The Snow King** waits at the end of level 3 behind an ice wall. Jump on his head three times to melt the wall. Each stomp bounces you back so you can run at him again. Touching his side, his snowballs or the falling icicles (red marks show where they'll land) counts as a hit, and bumping into him shoves you back. Hold ← during the fight to back up.
+
 Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. Then a results screen shows your stars and gifts for each level, plus your score. A game over goes straight to the same results screen.
 
 **Score:** 100 per gift, 500 per star, plus 1,000 per life left and a 2,000 bonus if you finish all three levels. The values are in `POINTS` in `src/progress.ts`.
 
 ## Code layout
 
-- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk; exact enemy and gift placements use `spawns`.
+- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk; exact enemy and gift placements use `spawns` (with an optional `patrol` distance). Enemies on a run chunk are kept clear of pit edges automatically. While `npm run dev` is running, the browser console warns (`[level check]`) about any enemy placed too close before or after a pit or spikes to get past fairly.
 - `src/entities/` — reusable `Elf`, patrolling and throwing snowmen, shielded stompable toy soldiers, three-stomp Snow King boss, projectile and checkpoint classes.
 - `src/config.ts` — starting lives and movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/input.ts` — de-duplicates Phaser key events to keep toggles from firing twice.
