@@ -84,7 +84,22 @@ main {
 #game {
   width: 100%;
   aspect-ratio: 16 / 9;
-  touch-action: none;
+  /* `pinch-zoom` preserves browser magnification for low-vision users (WCAG 1.4.4)
+     while blocking single-finger pan/double-tap gestures that would conflict with tap-to-jump. */
+  touch-action: pinch-zoom;
+}
+
+/* Visually hidden element for screen-reader-only ARIA live announcements. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 #game canvas {
