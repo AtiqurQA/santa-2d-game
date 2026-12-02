@@ -1,6 +1,5 @@
 import Phaser from "phaser";
-
-const SNOWBALL_SPEED = 520;
+import { calculateSnowballTrajectory } from "../snowballTrajectory";
 
 export class Snowball extends Phaser.Physics.Arcade.Sprite {
   constructor(
@@ -22,17 +21,17 @@ export class Snowball extends Phaser.Physics.Arcade.Sprite {
     body.setSize(14, 14);
     body.setAllowGravity(true);
 
-    const horizontalDistance = targetX - x;
-    const direction = Math.sign(horizontalDistance) || -1;
-    const closingSpeed = SNOWBALL_SPEED - direction * playerVelocityX;
-    const flightTime = Math.max(0.08, Math.abs(horizontalDistance) / Math.max(60, closingSpeed));
-    const projectileGravityY = scene.physics.world.gravity.y;
-    const targetGravityY = playerGrounded ? 0 : projectileGravityY;
-    const verticalVelocity =
-      (targetY - y) / flightTime +
-      playerVelocityY +
-      (targetGravityY - projectileGravityY) * flightTime * 0.5;
-    body.setVelocity(direction * SNOWBALL_SPEED, verticalVelocity);
-    body.setAngularVelocity(direction * 260);
+    const trajectory = calculateSnowballTrajectory({
+      x,
+      y,
+      targetX,
+      targetY,
+      playerVelocityX,
+      playerVelocityY,
+      playerGrounded,
+      gravityY: scene.physics.world.gravity.y,
+    });
+    body.setVelocity(trajectory.velocityX, trajectory.velocityY);
+    body.setAngularVelocity(trajectory.direction * 260);
   }
 }

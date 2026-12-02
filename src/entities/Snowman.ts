@@ -1,9 +1,6 @@
 import Phaser from "phaser";
 import { GROUND_TOP } from "../config";
-
-const PATROL_SPEED = 70;
-const CHARGE_SPEED = 135;
-const CHARGE_DISTANCE = 260;
+import { getSnowmanMovement, SNOWMAN_PATROL_SPEED, type Direction } from "../enemyMovement";
 
 export interface SnowmanSpawn {
   x: number;
@@ -12,7 +9,7 @@ export interface SnowmanSpawn {
 }
 
 export class Snowman extends Phaser.Physics.Arcade.Sprite {
-  private direction = 1;
+  private direction: Direction = 1;
   private readonly left: number;
   private readonly right: number;
 
@@ -25,17 +22,24 @@ export class Snowman extends Phaser.Physics.Arcade.Sprite {
 
     this.setSize(26, 44).setOffset(9, 14);
     this.setCollideWorldBounds(true).setDepth(5);
-    this.setVelocityX(PATROL_SPEED);
+    this.setVelocityX(SNOWMAN_PATROL_SPEED);
   }
 
   updatePatrol(playerX: number): void {
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (body.blocked.left || this.x <= this.left) this.direction = 1;
-    else if (body.blocked.right || this.x >= this.right) this.direction = -1;
-    else if (playerX < this.x && this.x - playerX < CHARGE_DISTANCE) this.direction = -1;
-
-    const charging = playerX < this.x && this.x - playerX < CHARGE_DISTANCE && this.direction < 0;
-    this.setVelocityX(this.direction * (charging ? CHARGE_SPEED : PATROL_SPEED));
-    this.setFlipX(this.direction < 0);
+    const movement = getSnowmanMovement(
+      {
+        x: this.x,
+        left: this.left,
+        right: this.right,
+        direction: this.direction,
+        blockedLeft: body.blocked.left,
+        blockedRight: body.blocked.right,
+      },
+      playerX,
+    );
+    this.direction = movement.direction;
+    this.setVelocityX(movement.velocityX);
+    this.setFlipX(movement.flipX);
   }
 }

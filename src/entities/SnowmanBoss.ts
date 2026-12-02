@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { resolveBossStomp } from "../bossCombat";
 import { GROUND_TOP } from "../config";
 
 export class SnowmanBoss extends Phaser.Physics.Arcade.Sprite {
@@ -20,9 +21,10 @@ export class SnowmanBoss extends Phaser.Physics.Arcade.Sprite {
   stomp(): number {
     if (this.defeated) return this.hitsRemaining;
 
-    this.hitsRemaining -= 1;
-    if (this.hitsRemaining === 0) {
-      this.defeated = true;
+    const result = resolveBossStomp({ hitsRemaining: this.hitsRemaining, defeated: this.defeated });
+    this.hitsRemaining = result.hitsRemaining;
+    this.defeated = result.defeated;
+    if (this.defeated) {
       (this.body as Phaser.Physics.Arcade.Body).enable = false;
       this.setVelocity(0, 0);
     }
