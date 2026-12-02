@@ -19,10 +19,10 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 | **→** / **D** | Speed up |
 | **←** / **A** | Slow down |
 | **M** | Music on/off (remembered between visits) |
-| **R** | Restart level |
+| **R** | Restart level from the last checkpoint |
 | **P** / **Esc** (or the **II** button) | Pause / resume |
 | **Q** while paused | Quit to title |
-| **1–3** on the title screen | Jump straight to a level |
+| **1–3** on the title screen | Start a new run or choose an unlocked level |
 
 ## Levels
 
@@ -30,9 +30,9 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 2. **Frosty Forest** — *Deck the Halls*
 3. **North Pole at Night** — *We Wish You a Merry Christmas*
 
-Each level is faster than the last. Collect gifts to earn up to three stars.
+Each level is faster than the last. Collect gifts to earn up to three stars; collect at least half the gifts in a level to unlock the next stage.
 
-You get 3 lives for the whole run, shown as hearts. Falling into a pit or hitting an icicle costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
+You get 3 shared lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 
 Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. Then a results screen shows your stars and gifts for each level, plus your score. A game over goes straight to the same results screen.
 
@@ -40,7 +40,8 @@ Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. The
 
 ## Code layout
 
-- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts and snowman patrols. Add `snowmen` to a run chunk to place patrollers.
+- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk to place them.
+- `src/entities/` — reusable `Elf`, patrolling and throwing snowmen, three-stomp Snow King boss, projectile and checkpoint classes.
 - `src/config.ts` — starting lives and movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/input.ts` — de-duplicates Phaser key events to keep toggles from firing twice.
 - `src/progress.ts` — stars per level and the run score.
@@ -59,7 +60,7 @@ To avoid merge conflicts, each person owns a dedicated set of files.
 
 | Person | Role | Owned files |
 |---|---|---|
-| **Dev 1** | Player & Enemies | `src/entities/Santa.ts` · `src/entities/Snowman.ts` |
+| **Dev 1** | Player & Enemies | `src/entities/Elf.ts` · `src/entities/Snowman.ts` · `src/entities/SnowmanThrower.ts` · `src/entities/Snowball.ts` · `src/entities/Checkpoint.ts` |
 | **Dev 2** | Levels & World | `src/scenes/*LevelScene.ts` |
 | **Dev 3** *(dev + UX)* | State, HUD & Audio | `MenuScene.ts` · `UIScene.ts` · `GameOverScene.ts` · `Present.ts` |
 | **UX Lead** | Design, Art & Playtesting | Figma file · `public/assets/` |
@@ -71,7 +72,7 @@ To avoid merge conflicts, each person owns a dedicated set of files.
 > **Goal:** foundation in place, scenes scaffolded, art direction locked.
 
 #### 👤 Dev 1 — Player & Enemies
-- **0–2h** · Extract player into `Santa.ts` class with idle / run / jump states
+- **0–2h** · Extract player into `Elf.ts` class with idle / run / jump states
 - **2–4h** · Build `Snowman.ts` — patrol AI, stompable, damages on contact
 
 #### 👤 Dev 2 — Levels & World
@@ -95,8 +96,8 @@ To avoid merge conflicts, each person owns a dedicated set of files.
 > **Goal:** core loop playable end-to-end (collect → fight → win).
 
 #### 👤 Dev 1 — Player & Enemies
-- **0–2h** · Damage + invincibility flash + respawn at checkpoint
-- **2–4h** · Second enemy variant (snowball thrower or slippery ice)
+- **0–2h** · Damage + invincibility flash + respawn at checkpoints
+- **2–4h** · Second enemy variant with a telegraphed, dodgeable snowball
 
 #### 👤 Dev 2 — Levels & World
 - **0–2h** · Level 2 (Toy Workshop) + level transitions

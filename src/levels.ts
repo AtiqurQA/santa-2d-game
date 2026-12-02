@@ -18,7 +18,14 @@ export interface Theme {
  * At the default run speeds a full jump clears about 210–265px.
  */
 export type Chunk =
-  | { kind: "run"; length: number; gifts?: number; snowmen?: number }
+  | {
+      kind: "run";
+      length: number;
+      gifts?: number;
+      snowmen?: number;
+      throwers?: number;
+      checkpoint?: boolean;
+    }
   | { kind: "gap"; width: number }
   | { kind: "spikes"; count: number }
   | { kind: "steps" }
@@ -40,6 +47,7 @@ export interface LevelDef {
   song: SongId;
   theme: Theme;
   chunks: Chunk[];
+  boss?: boolean;
   spawns?: Spawn[];
 }
 
@@ -52,11 +60,14 @@ export interface Rect {
 export interface BuiltLevel {
   width: number;
   goalX: number;
+  bossX?: number;
   ground: { x: number; w: number }[];
   platforms: Rect[];
   spikes: number[];
   gifts: { x: number; y: number }[];
   snowmen: { x: number; left: number; right: number }[];
+  throwers: { x: number }[];
+  checkpoints: { x: number; respawnX: number }[];
   movingPlatforms: { x: number; w: number; top: number; bottom: number }[];
   decor: { x: number; key: string }[];
 }
@@ -88,7 +99,7 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 600, gifts: 3 },
       { kind: "gap", width: 110 },
-      { kind: "run", length: 400, gifts: 2, snowmen: 1 },
+      { kind: "run", length: 400, gifts: 2, snowmen: 2 },
       { kind: "high", length: 360, gifts: 3 },
       { kind: "gap", width: 130 },
       { kind: "run", length: 240 },
@@ -101,7 +112,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "island", width: 380, moving: true },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
+      { kind: "run", length: 300, gifts: 2, snowmen: 1, checkpoint: true },
     ],
     spawns: [
       { kind: "gift", x: 1650 },
@@ -127,7 +138,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "gap", width: 150 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 260 },
+      { kind: "run", length: 260, throwers: 1 },
       { kind: "gap", width: 160 },
       { kind: "high", length: 400, gifts: 4 },
       { kind: "steps" },
@@ -144,7 +155,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 160 },
-      { kind: "run", length: 300 },
+      { kind: "run", length: 300, throwers: 1, checkpoint: true },
     ],
     spawns: [
       { kind: "gift", x: 1400 },
@@ -155,6 +166,7 @@ export const LEVELS: LevelDef[] = [
     name: "North Pole at Night",
     runSpeed: 290,
     song: "wish",
+    boss: true,
     theme: {
       skyTop: "#081230",
       skyBottom: "#2e4479",
@@ -170,14 +182,14 @@ export const LEVELS: LevelDef[] = [
       { kind: "gap", width: 170 },
       { kind: "run", length: 240, gifts: 2, snowmen: 1 },
       { kind: "spikes", count: 3 },
-      { kind: "run", length: 220 },
+      { kind: "run", length: 220, checkpoint: true },
       { kind: "gap", width: 180 },
       { kind: "high", length: 360, gifts: 3 },
       { kind: "island", width: 460, moving: true },
       { kind: "run", length: 260, gifts: 2 },
       { kind: "steps" },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 240 },
+      { kind: "run", length: 240, throwers: 1 },
       { kind: "gap", width: 190 },
       { kind: "run", length: 240, gifts: 2 },
       { kind: "island", width: 480, moving: true },
@@ -187,7 +199,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "gap", width: 200 },
       { kind: "high", length: 400, gifts: 4 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 260 },
+      { kind: "run", length: 260, throwers: 1 },
       { kind: "gap", width: 180 },
       { kind: "run", length: 300, gifts: 3, snowmen: 1 },
     ],
@@ -229,6 +241,8 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     spikes: [],
     gifts: [],
     snowmen: [],
+    throwers: [],
+    checkpoints: [],
     movingPlatforms: [],
     decor: [],
   };
@@ -267,6 +281,15 @@ export function buildLevel(def: LevelDef): BuiltLevel {
             left: enemyX - patrolRange,
             right: enemyX + patrolRange,
           });
+        }
+        const throwers = chunk.throwers ?? 0;
+        const throwerSpacing = chunk.length / (throwers + 1);
+        for (let index = 0; index < throwers; index += 1) {
+          level.throwers.push({ x: x + throwerSpacing * (index + 1) });
+        }
+        if (chunk.checkpoint) {
+          const checkpointX = x + chunk.length - 72;
+          level.checkpoints.push({ x: checkpointX, respawnX: checkpointX + 36 });
         }
         x += chunk.length;
         break;
@@ -336,6 +359,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
 
   // Final stretch with Santa's sleigh waiting at the end.
   addGround(x, 760);
+  if (def.boss) level.bossX = x + 250;
   level.goalX = x + 460;
   level.width = x + 760;
   return level;
