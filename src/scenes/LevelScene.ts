@@ -11,6 +11,7 @@ import {
   JUMP_BUFFER,
   JUMP_CUT,
   JUMP_SPEED,
+  PRESENTS_REQUIRED_RATIO,
   START_LIVES,
   VIEW_HEIGHT,
   VIEW_WIDTH,
@@ -43,6 +44,17 @@ export function startRun(registry: Phaser.Data.DataManager): void {
   registry.set(RESULTS_KEY, []);
   registry.set(LIVES_KEY, START_LIVES);
   registry.set(ENEMY_HITS_KEY, 0);
+}
+
+export function getHighestUnlockedLevel(registry: Phaser.Data.DataManager): number {
+  const results = registry.get(RESULTS_KEY) as number[] | undefined;
+  let highestUnlocked = 0;
+  for (let index = 0; index < LEVELS.length - 1; index += 1) {
+    const required = Math.ceil(buildLevel(LEVELS[index]).gifts.length * PRESENTS_REQUIRED_RATIO);
+    if ((results?.[index] ?? 0) < required) break;
+    highestUnlocked = index + 1;
+  }
+  return highestUnlocked;
 }
 
 export class LevelScene extends Phaser.Scene {
@@ -402,6 +414,20 @@ export class LevelScene extends Phaser.Scene {
     const lines = [`Gifts collected: ${this.gifts} / ${total}`];
 
     if (this.levelIndex < LEVELS.length - 1) {
+      const required = Math.ceil(total * PRESENTS_REQUIRED_RATIO);
+      if (this.gifts < required) {
+        this.showPanel(
+          "Not enough presents",
+          stars,
+          [...lines, `Collect ${required} to unlock the next stage.`],
+          "SPACE  replay this level",
+          () =>
+            this.fadeTo(() =>
+              this.scene.restart({ level: this.levelIndex, checkpointX: 140 }),
+            ),
+        );
+        return;
+      }
       this.showPanel("Level complete!", stars, lines, "SPACE  next level", () =>
         this.fadeTo(() => this.scene.start("Level", { level: this.levelIndex + 1 })),
       );

@@ -1,5 +1,6 @@
 /** Lives at the start of a run. They carry across levels; losing the last one is game over. */
-export const START_LIVES = 3;
+export const START_LIVES = 2;
+export const PRESENTS_REQUIRED_RATIO = 0.5;
 
 export const VIEW_WIDTH = 960;
 export const VIEW_HEIGHT = 540;

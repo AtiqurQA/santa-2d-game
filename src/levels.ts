@@ -83,7 +83,7 @@ export const LEVELS: LevelDef[] = [
     chunks: [
       { kind: "run", length: 600, gifts: 3 },
       { kind: "gap", width: 110 },
-      { kind: "run", length: 400, gifts: 2, snowmen: 1 },
+      { kind: "run", length: 400, gifts: 2, snowmen: 2 },
       { kind: "high", length: 360, gifts: 3 },
       { kind: "gap", width: 130 },
       { kind: "run", length: 240 },

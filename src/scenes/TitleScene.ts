@@ -1,17 +1,18 @@
 import Phaser from "phaser";
 import { audio } from "../audio";
 import { createBackdrop, type Backdrop } from "../backdrop";
-import { GROUND_DEPTH, GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
+import { GROUND_DEPTH, GROUND_TOP, START_LIVES, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
 import { onKey } from "../input";
 import { LEVELS } from "../levels";
 import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
-import { startRun } from "./LevelScene";
+import { getHighestUnlockedLevel, LIVES_KEY, startRun } from "./LevelScene";
 
 export class TitleScene extends Phaser.Scene {
   private backdrop!: Backdrop;
   private ground!: Phaser.GameObjects.TileSprite;
   private scroll = 0;
   private starting = false;
+  private levelSelectionText!: Phaser.GameObjects.Text;
 
   constructor() {
     super("Title");
@@ -48,12 +49,17 @@ export class TitleScene extends Phaser.Scene {
     const style = { fontFamily: "monospace", color: "#fff8dc", stroke: "#31566a", strokeThickness: 5 };
     this.add.text(VIEW_WIDTH / 2, 170, "The Great Present Heist", { ...style, fontSize: "20px" }).setOrigin(0.5).setDepth(20);
     this.add
-      .text(VIEW_WIDTH / 2, 230, "The elf runs on its own: jump the gaps and icicles,\ngrab the gifts and reach Santa's sleigh. You have 3 lives!", {
+      .text(
+        VIEW_WIDTH / 2,
+        230,
+        `The elf runs on its own: jump the gaps and icicles,\ngrab the gifts and reach Santa's sleigh. You have ${START_LIVES} shared lives!`,
+        {
         ...style,
         fontSize: "15px",
         align: "center",
         lineSpacing: 6,
-      })
+        },
+      )
       .setOrigin(0.5)
       .setDepth(20);
 
@@ -63,9 +69,11 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(20);
     this.tweens.add({ targets: prompt, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
 
-    const levelList = LEVELS.map((level, index) => `${index + 1} ${level.name}`).join("   ");
-    this.add
-      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, `Pick a level: ${levelList}   ·   M music`, { ...style, fontSize: "13px" })
+    this.levelSelectionText = this.add
+      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, "1 new run · 2–3 unlock at 50% presents · M music", {
+        ...style,
+        fontSize: "13px",
+      })
       .setOrigin(0.5)
       .setDepth(20);
 
@@ -89,9 +97,17 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private startLevel(level: number): void {
-    if (this.starting) return;
+    if (this.starting || !Number.isInteger(level) || level < 0 || level >= LEVELS.length) return;
+    const lives = this.registry.get(LIVES_KEY);
+    if (
+      level > getHighestUnlockedLevel(this.registry) ||
+      (level > 0 && (typeof lives !== "number" || lives <= 0))
+    ) {
+      this.levelSelectionText.setText("Collect 50% of each earlier stage's presents to unlock this level.");
+      return;
+    }
     this.starting = true;
-    startRun(this.registry);
+    if (level === 0) startRun(this.registry);
     this.cameras.main.fadeOut(300, 11, 29, 43);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start("Level", { level }));
   }

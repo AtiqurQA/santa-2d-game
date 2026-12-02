@@ -22,7 +22,7 @@ The elf runs on its own. Jump over pits and icicles, dodge snowmen that charge w
 | **R** | Restart level from the last checkpoint |
 | **P** / **Esc** (or the **II** button) | Pause / resume |
 | **Q** while paused | Quit to title |
-| **1–3** on the title screen | Jump straight to a level |
+| **1–3** on the title screen | Start a new run or choose an unlocked level |
 
 ## Levels
 
@@ -30,9 +30,9 @@ The elf runs on its own. Jump over pits and icicles, dodge snowmen that charge w
 2. **Frosty Forest** — *Deck the Halls*
 3. **North Pole at Night** — *We Wish You a Merry Christmas*
 
-Each level is faster than the last. Collect gifts to earn up to three stars.
+Each level is faster than the last. Collect gifts to earn up to three stars; collect at least half the gifts in a level to unlock the next stage.
 
-You get 3 lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
+You get 2 shared lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 
 ## Code layout
 
