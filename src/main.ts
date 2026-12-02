@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { GRAVITY, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
+import { LEVELS, findUnsafeEnemies } from "./levels";
 import { EndingScene } from "./scenes/EndingScene";
 import { LevelScene } from "./scenes/LevelScene";
 import { ResultsScene } from "./scenes/ResultsScene";
@@ -31,3 +32,10 @@ const game = new Phaser.Game({
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));
+
+// While developing (npm run dev), warn about enemies placed where they can't be passed fairly.
+if (import.meta.env.DEV) {
+  for (const level of LEVELS) {
+    for (const problem of findUnsafeEnemies(level)) console.warn(`[level check] ${problem}`);
+  }
+}

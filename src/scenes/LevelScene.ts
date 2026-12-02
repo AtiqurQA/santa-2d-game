@@ -39,6 +39,16 @@ type BossPhase =
   | "recover"
   | "defeated";
 
+/** Snow King stomp bounce: thrown back (left) and up, with no steering for a moment. */
+const STOMP_KNOCKBACK_X = 400;
+const STOMP_KNOCKBACK_Y = 470;
+const STOMP_KNOCKBACK_TIME = 0.6;
+/** Bumping into the king's side: a hit, plus a shove back so you aren't pinned against him. */
+const BUMP_KNOCKBACK_X = 300;
+const BUMP_KNOCKBACK_Y = 320;
+const BUMP_KNOCKBACK_TIME = 0.45;
+/** Speed multiplier for holding ← during the boss fight (negative = backwards). */
+const BOSS_BACKWARDS = -0.7;
 const MOVING_PLATFORM_SPEED = 40;
 
 const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
@@ -101,6 +111,8 @@ export class LevelScene extends Phaser.Scene {
   private bossShotsRemaining = 0;
   private bossShotTimer = 0;
   private bossStompCooldown = 0;
+  /** Seconds left of a stomp bounce, during which the elf flies back without steering. */
+  private knockback = 0;
   private checkpointX = 140;
   private backdrop!: Backdrop;
   private landDust!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -182,6 +194,7 @@ export class LevelScene extends Phaser.Scene {
     this.bossShotsRemaining = 0;
     this.bossShotTimer = 0;
     this.bossStompCooldown = 0;
+    this.knockback = 0;
   }
 
   create(): void {
@@ -244,6 +257,8 @@ export class LevelScene extends Phaser.Scene {
         this.coyote = 0;
         this.jumpBuffer = 0;
         this.rising = false;
+      } else if (this.knockback > 0) {
+        this.knockback -= dt;
       } else {
         this.updateMovement(dt, body, grounded);
       }
@@ -277,7 +292,9 @@ export class LevelScene extends Phaser.Scene {
     // Constant run: ease toward the level's speed, faster or slower if steering.
     const left = isDown(this.keys.left);
     const right = isDown(this.keys.right);
-    const multiplier = left === right ? 1 : right ? BOOST : BRAKE;
+    // During the boss fight, ← walks backwards so the elf can line up another stomp.
+    const backwards = this.inBossFight() ? BOSS_BACKWARDS : BRAKE;
+    const multiplier = left === right ? 1 : right ? BOOST : backwards;
     const target = this.def.runSpeed * multiplier;
     const blend = 1 - Math.exp(-ACCELERATION * dt);
     body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
@@ -496,7 +513,7 @@ export class LevelScene extends Phaser.Scene {
     const lastLevel = this.levelIndex === LEVELS.length - 1;
     const next = lastLevel
       ? () => this.scene.start("Ending")
-      : () => this.scene.start("Level", { level: this.levelIndex + 1 });
+      : () => this.scene.start("Level", { level: this.levelIndex + 1, transitioned: true });
     this.showPanel("Level complete!", starsFor(this.gifts, total), lines, lastLevel ? "SPACE  continue" : "SPACE  next level", () =>
       this.fadeTo(next),
     );
@@ -603,12 +620,13 @@ export class LevelScene extends Phaser.Scene {
     if (layout.bossX !== undefined) {
       this.boss = new SnowmanBoss(this, layout.bossX);
       this.bossGate = this.add
-        .rectangle(layout.bossX + 150, GROUND_TOP - 97, 18, 194, 0x7ccfe8, 0.8)
+        // Full height so it can't be jumped (e.g. by standing on the king's head).
+        .rectangle(layout.bossX + 150, GROUND_TOP / 2, 18, GROUND_TOP, 0x7ccfe8, 0.8)
         .setStrokeStyle(3, 0xf4fbff)
         .setDepth(6);
       this.physics.add.existing(this.bossGate, true);
       this.bossGateLabel = this.add
-        .text(layout.bossX + 150, GROUND_TOP - 205, "STOMP THE SNOW KING", {
+        .text(layout.bossX + 150, GROUND_TOP - 205, "JUMP ON HIS HEAD ×3 · HOLD ← TO BACK UP", {
           ...HUD_STYLE,
           fontSize: "12px",
           color: "#b9edff",
@@ -912,6 +930,10 @@ export class LevelScene extends Phaser.Scene {
     }
   }
 
+  private inBossFight(): boolean {
+    return !!this.boss && !this.boss.defeated && this.bossPhase !== "dormant";
+  }
+
   private beginBossAttack(): void {
     switch (this.bossAttackIndex % 3) {
       case 0:
@@ -995,7 +1017,10 @@ export class LevelScene extends Phaser.Scene {
 
     if (stompedFromAbove && this.bossStompCooldown === 0) {
       this.bossStompCooldown = 0.6;
-      playerBody.setVelocityY(-420);
+      // Bounce back the way you came so you can run at him again. A forward bounce
+      // used to drop the elf behind him, against the ice wall, out of reach.
+      playerBody.setVelocity(-STOMP_KNOCKBACK_X, -STOMP_KNOCKBACK_Y);
+      this.knockback = STOMP_KNOCKBACK_TIME;
       boss.setVelocityX(0);
       const hitsRemaining = boss.stomp();
       if (this.bossHealthFill) this.bossHealthFill.width = 224 * (hitsRemaining / 3);
@@ -1030,7 +1055,16 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
+    const wasVulnerable = this.invulnerability === 0;
     this.takeEnemyHit();
+    if (wasVulnerable && this.state === "running") {
+      // Shove the elf back instead of freezing it in place against him, which used to
+      // chain hits until a life was lost.
+      this.freezeTime = 0;
+      const away = this.player.x < boss.x ? -1 : 1;
+      playerBody.setVelocity(away * BUMP_KNOCKBACK_X, -BUMP_KNOCKBACK_Y);
+      this.knockback = BUMP_KNOCKBACK_TIME;
+    }
   }
 
   private updateThrowers(delta: number): void {

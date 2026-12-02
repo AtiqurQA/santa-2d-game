@@ -24,6 +24,9 @@ export class Elf {
     invulnerability: number,
   ): number {
     const speed = Math.abs(body.velocity.x);
+    // Face the way the elf is moving (it can run backwards in the boss fight).
+    if (body.velocity.x < -20) this.sprite.setFlipX(true);
+    else if (body.velocity.x > 20) this.sprite.setFlipX(false);
     if (!grounded) {
       this.sprite.anims.stop();
       this.sprite.setTexture("elf-jump");
