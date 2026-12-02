@@ -48,6 +48,7 @@ describe("buildLevel", () => {
           { kind: "snowman", x: 300, patrol: 25 },
           { kind: "toy-soldier", x: 600 },
           { kind: "gift", x: 800, y: 120 },
+          { kind: "power-up", powerUp: "shield", x: 900 },
         ],
       }),
     );
@@ -55,6 +56,7 @@ describe("buildLevel", () => {
     expect(level.snowmen).toContainEqual({ x: 300, left: 275, right: 325 });
     expect(level.toySoldiers).toContainEqual({ x: 600, left: 530, right: 670 });
     expect(level.gifts).toContainEqual({ x: 800, y: 120 });
+    expect(level.powerUps).toContainEqual({ x: 900, y: GROUND_TOP - 18, kind: "shield" });
   });
 
   it("places checkpoints with a safe respawn point", () => {
@@ -86,6 +88,15 @@ describe("enemy placement safety", () => {
 
   it("keeps the authored levels free of unsafe enemy placements", () => {
     expect(LEVELS.flatMap((level) => findUnsafeEnemies(level))).toEqual([]);
+  });
+
+  it("introduces shield, dash, and double jump in order across the levels", () => {
+    const powerUps = LEVELS.map((level) =>
+      level.spawns?.find((spawn) => spawn.kind === "power-up"),
+    ).map((spawn) => (spawn?.kind === "power-up" ? spawn.powerUp : undefined));
+
+    expect(powerUps).toEqual(["shield", "dash", "double-jump"]);
+    expect(buildLevel(LEVELS[0]).powerUps[0].x).toBeGreaterThan(1500);
   });
 });
 

@@ -16,6 +16,7 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 | Key | Action |
 | --- | --- |
 | **Space**, **W**, **↑**, or tap | Jump (hold for a higher jump) |
+| **Shift** (or the on-screen **DASH** button) | Activate a collected peppermint dash |
 | **→** / **D** | Speed up |
 | **←** / **A** | Slow down (walk backwards during the Snow King fight) |
 | **M** | Music on/off (remembered between visits) |
@@ -31,6 +32,8 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 3. **North Pole at Night** — *We Wish You a Merry Christmas*
 
 Each level is faster than the last. Collect gifts to earn up to three stars; collect at least half the gifts in a level to unlock the next stage.
+
+Each level introduces one temporary power-up: the snowflake shield blocks one enemy hit, the peppermint dash can be saved and activated for a four-second speed burst, and hot cocoa grants one extra midair jump if used within eight seconds. The dash also has an on-screen button for touch play. The shield does not prevent damage from spikes or falling.
 
 You get 3 shared lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 

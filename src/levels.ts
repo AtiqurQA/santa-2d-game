@@ -1,5 +1,6 @@
 import { GRAVITY, GROUND_TOP, JUMP_SPEED } from "./config";
 import type { SongId } from "./audio";
+import type { PowerUpKind } from "./powerUps";
 
 export interface Theme {
   skyTop: string;
@@ -32,16 +33,13 @@ export type Chunk =
   | { kind: "island"; width: number; moving?: boolean }
   | { kind: "high"; length: number; gifts: number };
 
-export type SpawnKind = "snowman" | "toy-soldier" | "gift";
+export type SpawnKind = "snowman" | "toy-soldier" | "gift" | "power-up";
 
 /** An enemy or collectible placed at an exact point, independent of the chunk layout. */
-export interface Spawn {
-  x: number;
-  y?: number;
-  kind: SpawnKind;
-  /** How far an enemy walks either side of x (default 70). */
-  patrol?: number;
-}
+export type Spawn =
+  | { kind: "gift"; x: number; y?: number }
+  | { kind: "snowman" | "toy-soldier"; x: number; patrol?: number }
+  | { kind: "power-up"; x: number; y?: number; powerUp: PowerUpKind };
 
 export interface LevelDef {
   name: string;
@@ -67,6 +65,7 @@ export interface BuiltLevel {
   platforms: Rect[];
   spikes: number[];
   gifts: { x: number; y: number }[];
+  powerUps: { x: number; y: number; kind: PowerUpKind }[];
   snowmen: { x: number; left: number; right: number }[];
   toySoldiers: { x: number; left: number; right: number }[];
   throwers: { x: number }[];
@@ -78,6 +77,7 @@ export interface BuiltLevel {
 const SPIKE_WIDTH = 32;
 const SPIKE_PADDING = 160;
 const GIFT_GROUND_Y = GROUND_TOP - 22;
+const POWER_UP_GROUND_Y = GROUND_TOP - 18;
 const GIFT_AIR_Y = GROUND_TOP - 115;
 const GIFT_PEAK_Y = GROUND_TOP - 150;
 const SPAWN_PATROL_RANGE = 70;
@@ -126,6 +126,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, gifts: 2, snowmen: 1, checkpoint: true },
     ],
     spawns: [
+      { kind: "power-up", powerUp: "shield", x: 1730 },
       { kind: "gift", x: 1650 },
       { kind: "snowman", x: 2000 },
     ],
@@ -169,6 +170,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, throwers: 1, checkpoint: true },
     ],
     spawns: [
+      { kind: "power-up", powerUp: "dash", x: 420 },
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 2350 },
       { kind: "toy-soldier", x: 1990 },
@@ -217,6 +219,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, gifts: 3 },
     ],
     spawns: [
+      { kind: "power-up", powerUp: "double-jump", x: 420 },
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 3110 },
       { kind: "toy-soldier", x: 6293, patrol: 30 },
@@ -254,6 +257,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     platforms: [],
     spikes: [],
     gifts: [],
+    powerUps: [],
     snowmen: [],
     toySoldiers: [],
     throwers: [],
@@ -373,6 +377,12 @@ export function buildLevel(def: LevelDef): BuiltLevel {
   for (const spawn of def.spawns ?? []) {
     if (spawn.kind === "gift") {
       level.gifts.push({ x: spawn.x, y: spawn.y ?? GIFT_GROUND_Y });
+    } else if (spawn.kind === "power-up") {
+      level.powerUps.push({
+        x: spawn.x,
+        y: spawn.y ?? POWER_UP_GROUND_Y,
+        kind: spawn.powerUp,
+      });
     } else {
       const patrol = spawn.patrol ?? SPAWN_PATROL_RANGE;
       const enemy = { x: spawn.x, left: spawn.x - patrol, right: spawn.x + patrol };

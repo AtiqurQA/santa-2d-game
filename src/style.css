@@ -94,8 +94,9 @@ main {
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: clamp(18px, 6vw, 64px);
+  gap: 8px clamp(18px, 4vw, 48px);
   margin: 0;
   padding: 14px 12px;
   border-top: 3px solid #3c7950;
