@@ -1,6 +1,13 @@
 import Phaser from "phaser";
+import type { PowerUpKind } from "./powerUps";
 
 type Graphics = Phaser.GameObjects.Graphics;
+
+export const POWER_UP_TEXTURE_KEYS: Record<PowerUpKind, string> = {
+  shield: "powerup-shield",
+  dash: "powerup-dash",
+  "double-jump": "powerup-double-jump",
+};
 
 /** Boot x/y for each foot, arm y for back/front arm, and a body bob offset. */
 interface ElfPose {
@@ -259,6 +266,64 @@ function drawGift(g: Graphics, box: number, ribbon: number): void {
   g.fillRect(2, 8, 3, 3);
 }
 
+function drawShieldPowerUp(g: Graphics): void {
+  g.fillStyle(0x244b78);
+  g.fillRect(4, 3, 24, 17);
+  g.fillRect(6, 20, 20, 5);
+  g.fillRect(9, 25, 14, 4);
+  g.fillTriangle(9, 28, 23, 28, 16, 32);
+  g.fillStyle(0x75bce5);
+  g.fillRect(6, 5, 20, 13);
+  g.fillRect(8, 18, 16, 4);
+  g.fillRect(11, 22, 10, 3);
+  g.fillTriangle(11, 24, 21, 24, 16, 29);
+  g.fillStyle(0xf4fbff);
+  g.fillRect(15, 7, 2, 14);
+  g.fillRect(10, 13, 12, 2);
+  g.fillRect(12, 9, 2, 2);
+  g.fillRect(18, 17, 2, 2);
+  g.fillRect(18, 9, 2, 2);
+  g.fillRect(12, 17, 2, 2);
+}
+
+function drawDashPowerUp(g: Graphics): void {
+  g.fillStyle(0xf4fbff);
+  g.fillCircle(17, 16, 12);
+  g.fillStyle(0xd6334a);
+  g.fillTriangle(8, 7, 13, 4, 28, 19);
+  g.fillTriangle(4, 15, 7, 10, 23, 26);
+  g.fillStyle(0xffd34f);
+  g.fillRect(13, 12, 7, 7);
+  g.fillStyle(0xf4fbff);
+  g.fillRect(0, 7, 7, 2);
+  g.fillRect(2, 13, 5, 2);
+  g.fillRect(0, 20, 7, 2);
+}
+
+function drawCocoaPowerUp(g: Graphics): void {
+  g.fillStyle(0x6a3b2b);
+  g.fillRect(7, 12, 18, 17);
+  g.fillRect(9, 29, 14, 2);
+  g.fillRect(24, 16, 5, 3);
+  g.fillRect(27, 19, 3, 6);
+  g.fillRect(24, 24, 5, 3);
+  g.fillStyle(0xc8283c);
+  g.fillRect(5, 14, 18, 14);
+  g.fillRect(8, 28, 14, 2);
+  g.fillStyle(0x4a2b24);
+  g.fillRect(8, 13, 13, 4);
+  g.fillStyle(0xf4fbff);
+  g.fillRect(9, 7, 7, 6);
+  g.fillRect(15, 5, 7, 8);
+  g.fillRect(20, 9, 5, 4);
+  g.fillStyle(0xffd34f);
+  g.fillRect(10, 18, 3, 3);
+  g.fillRect(16, 22, 3, 3);
+  g.fillStyle(0xbdeaff);
+  g.fillRect(10, 2, 2, 4);
+  g.fillRect(18, 1, 2, 3);
+}
+
 function drawPine(g: Graphics, cx: number, bottom: number, height: number, color: number, snow: number): void {
   const w = height * 0.62;
   g.fillStyle(color);
@@ -292,6 +357,10 @@ export function createTextures(scene: Phaser.Scene): void {
     [0x8f5bd6, 0xf4fbff],
   ];
   giftColors.forEach(([box, ribbon], index) => bake(scene, GIFT_KEYS[index], 22, 22, (g) => drawGift(g, box, ribbon)));
+
+  bake(scene, POWER_UP_TEXTURE_KEYS.shield, 32, 32, drawShieldPowerUp);
+  bake(scene, POWER_UP_TEXTURE_KEYS.dash, 32, 32, drawDashPowerUp);
+  bake(scene, POWER_UP_TEXTURE_KEYS["double-jump"], 32, 32, drawCocoaPowerUp);
 
   bake(scene, "toy-soldier", 52, 60, drawToySoldier);
 

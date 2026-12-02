@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { GROUND_TOP } from "../src/config";
-import { LEVELS, buildLevel, findUnsafeEnemies, jumpReach, type LevelDef } from "../src/levels";
+import {
+  LEVELS,
+  buildLevel,
+  findUnsafeEnemies,
+  jumpReach,
+  type BuiltLevel,
+  type LevelDef,
+} from "../src/levels";
 
 const theme: LevelDef["theme"] = {
   skyTop: "#ffffff",
@@ -48,6 +55,7 @@ describe("buildLevel", () => {
           { kind: "snowman", x: 300, patrol: 25 },
           { kind: "toy-soldier", x: 600 },
           { kind: "gift", x: 800, y: 120 },
+          { kind: "power-up", powerUp: "shield", x: 900 },
         ],
       }),
     );
@@ -55,6 +63,7 @@ describe("buildLevel", () => {
     expect(level.snowmen).toContainEqual({ x: 300, left: 275, right: 325 });
     expect(level.toySoldiers).toContainEqual({ x: 600, left: 530, right: 670 });
     expect(level.gifts).toContainEqual({ x: 800, y: 120 });
+    expect(level.powerUps).toContainEqual({ x: 900, y: GROUND_TOP - 18, kind: "shield" });
   });
 
   it("places checkpoints with a safe respawn point", () => {
@@ -86,6 +95,34 @@ describe("enemy placement safety", () => {
 
   it("keeps the authored levels free of unsafe enemy placements", () => {
     expect(LEVELS.flatMap((level) => findUnsafeEnemies(level))).toEqual([]);
+  });
+
+  it("places each power-up later on a challenging route", () => {
+    const [village, forest, northPole] = LEVELS.map(buildLevel);
+    const [shield] = village.powerUps;
+    const [dash] = forest.powerUps;
+    const [doubleJump] = northPole.powerUps;
+    const kinds = [shield.kind, dash.kind, doubleJump.kind];
+    const pickups = [shield, dash, doubleJump];
+    const isOverGap = (x: number, ground: BuiltLevel["ground"]) =>
+      ground.some((segment, index) => {
+        const next = ground[index + 1];
+        return next !== undefined && x > segment.x + segment.w && x < next.x;
+      });
+
+    expect(kinds).toEqual(["shield", "dash", "double-jump"]);
+    expect(pickups.every(({ x, y }) => x > 1500 && y < GROUND_TOP - 100)).toBe(true);
+    expect(
+      village.platforms.some(
+        (platform) =>
+          shield.x >= platform.x &&
+          shield.x <= platform.x + platform.w &&
+          shield.y === platform.y - 18,
+      ),
+    ).toBe(true);
+    expect(village.snowmen.some((enemy) => enemy.x > shield.x && enemy.x - shield.x < 500)).toBe(true);
+    expect(isOverGap(dash.x, forest.ground)).toBe(true);
+    expect(isOverGap(doubleJump.x, northPole.ground)).toBe(true);
   });
 });
 

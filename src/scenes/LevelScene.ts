@@ -23,10 +23,28 @@ import { SnowmanBoss } from "../entities/SnowmanBoss";
 import { SnowmanThrower } from "../entities/SnowmanThrower";
 import { ToySoldier } from "../entities/ToySoldier";
 import { onKey } from "../input";
+import {
+  activateDash as activatePeppermintDash,
+  collectPowerUp as collectPowerUpState,
+  consumeDoubleJump,
+  consumeShield,
+  createPowerUpState,
+  isPowerUpKind,
+  tickPowerUps,
+  type PowerUpKind,
+  type PowerUpState,
+} from "../powerUps";
 import { starsFor } from "../progress";
 import { announce, enemyEyeTint, getSettings, matchesBinding, updateSettings } from "../settings";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
-import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures, rebakeEnemyEyes } from "../textures";
+import {
+  ELF_RUN_FRAMES,
+  ENEMY_SNOWMAN_FRAMES,
+  GIFT_KEYS,
+  POWER_UP_TEXTURE_KEYS,
+  createTextures,
+  rebakeEnemyEyes,
+} from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
 type BossPhase =
@@ -123,6 +141,8 @@ export class LevelScene extends Phaser.Scene {
   private movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
   private spikes!: Phaser.Physics.Arcade.StaticGroup;
   private giftGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private powerUpGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private powerUpState: PowerUpState = createPowerUpState();
 
   private keys!: {
     left: Phaser.Input.Keyboard.Key[];
@@ -132,6 +152,9 @@ export class LevelScene extends Phaser.Scene {
   private pointerHeld = false;
 
   private giftText!: Phaser.GameObjects.Text;
+  private powerUpText!: Phaser.GameObjects.Text;
+  private dashButton!: Phaser.GameObjects.Text;
+  private shieldAura!: Phaser.GameObjects.Arc;
   private musicText!: Phaser.GameObjects.Text;
   private pauseButton!: Phaser.GameObjects.Text;
   private progressFill!: Phaser.GameObjects.Rectangle;
@@ -187,6 +210,7 @@ export class LevelScene extends Phaser.Scene {
     this.invulnerability = 0;
     this.freezeTime = 0;
     this.lifeLossPending = false;
+    this.powerUpState = createPowerUpState();
     this.boss = undefined;
     this.bossGate = undefined;
     this.bossGateLabel = undefined;
@@ -258,6 +282,10 @@ export class LevelScene extends Phaser.Scene {
     }
 
     if (this.state === "running") {
+      if (this.powerUpState.dashSeconds > 0 || this.powerUpState.doubleJumpSeconds > 0) {
+        this.powerUpState = tickPowerUps(this.powerUpState, dt);
+        this.updatePowerUpHud();
+      }
       this.updateThrowers(dt);
       this.updateBoss(dt);
       this.cleanupSnowballs();
@@ -317,7 +345,7 @@ export class LevelScene extends Phaser.Scene {
     this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
 
     // Apply the user's game-speed setting (a11y #2, WCAG 2.2.1).
-    const speedMultiplier = getSettings().speed;
+    const speedMultiplier = getSettings().speed * (this.powerUpState.dashSeconds > 0 ? 1.7 : 1);
 
     if (this.inBossFight()) {
       // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
@@ -353,7 +381,17 @@ export class LevelScene extends Phaser.Scene {
       if (!groundAtProbe || spikeAhead) this.pressJump();
     }
 
-    if (this.jumpBuffer > 0 && this.coyote > 0) {
+    let jumped = this.jumpBuffer > 0 && this.coyote > 0;
+    if (!jumped && this.jumpBuffer > 0) {
+      const extraJump = consumeDoubleJump(this.powerUpState);
+      if (extraJump.consumed) {
+        this.powerUpState = extraJump.state;
+        this.updatePowerUpHud();
+        jumped = true;
+      }
+    }
+
+    if (jumped) {
       body.setVelocityY(-JUMP_SPEED);
       this.jumpBuffer = 0;
       this.coyote = 0;
@@ -378,6 +416,9 @@ export class LevelScene extends Phaser.Scene {
       this.invulnerability,
     );
     this.trail.emitting = grounded && speed > 120;
+    this.shieldAura
+      .setPosition(this.elf.sprite.x, this.elf.sprite.y - 20)
+      .setVisible(this.powerUpState.shieldAvailable);
   }
 
   private updateSnowmen(): void {
@@ -793,6 +834,20 @@ export class LevelScene extends Phaser.Scene {
       });
     });
 
+    this.powerUpGroup = this.physics.add.staticGroup();
+    layout.powerUps.forEach(({ x, y, kind }) => {
+      const powerUp = this.powerUpGroup.create(x, y, POWER_UP_TEXTURE_KEYS[kind]) as Phaser.Physics.Arcade.Sprite;
+      powerUp.setDepth(4).setData("powerUpKind", kind);
+      this.tweens.add({
+        targets: powerUp,
+        y: y - 6,
+        duration: 540,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.inOut",
+      });
+    });
+
     this.add.image(layout.goalX + 40, GROUND_TOP + 2, "sleigh").setOrigin(0.5, 1).setDepth(1);
     this.add
       .text(layout.goalX + 40, GROUND_TOP - 104, "SANTA'S SLEIGH", { ...HUD_STYLE, fontSize: "13px" })
@@ -812,6 +867,9 @@ export class LevelScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.movingPlatforms);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
+    );
+    this.physics.add.overlap(this.player, this.powerUpGroup, (_player, powerUp) =>
+      this.collectPowerUp(powerUp as Phaser.Physics.Arcade.Sprite),
     );
     this.physics.add.overlap(this.player, this.spikes, () => this.die(true));
     this.snowmen.getChildren().forEach((snowman) =>
@@ -834,6 +892,17 @@ export class LevelScene extends Phaser.Scene {
   private takeEnemyHit(): void {
     if (this.state !== "running" || this.invulnerability > 0) return;
 
+    const shield = consumeShield(this.powerUpState);
+    if (shield.blocked) {
+      this.powerUpState = shield.state;
+      this.invulnerability = 1;
+      this.updatePowerUpHud();
+      this.sparkle.explode(12, this.elf.sprite.x, this.elf.sprite.y - 18);
+      audio.sfx("gift");
+      this.banner("SHIELD BLOCKED A HIT!", 0.35);
+      return;
+    }
+
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     this.enemyHits += 1;
     this.registry.set(ENEMY_HITS_KEY, this.enemyHits);
@@ -849,6 +918,49 @@ export class LevelScene extends Phaser.Scene {
     announce(`Enemy hit — ${this.enemyHits} of 3.`);
 
     if (this.enemyHits >= 3) this.lifeLossPending = true;
+  }
+
+  private collectPowerUp(powerUp: Phaser.Physics.Arcade.Sprite): void {
+    const body = powerUp.body as Phaser.Physics.Arcade.StaticBody;
+    if (!body.enable || this.state !== "running") return;
+
+    const kind = powerUp.getData("powerUpKind");
+    if (!isPowerUpKind(kind)) throw new Error(`Unknown power-up kind: ${String(kind)}`);
+
+    body.enable = false;
+    this.powerUpState = collectPowerUpState(this.powerUpState, kind);
+    this.updatePowerUpHud();
+    this.sparkle.explode(12, powerUp.x, powerUp.y);
+    this.tweens.killTweensOf(powerUp);
+    this.tweens.add({
+      targets: powerUp,
+      y: powerUp.y - 40,
+      scale: 1.5,
+      alpha: 0,
+      duration: 320,
+      ease: "Cubic.out",
+      onComplete: () => powerUp.destroy(),
+    });
+    audio.sfx("gift");
+
+    const message: Record<PowerUpKind, string> = {
+      shield: "SNOWFLAKE SHIELD!",
+      dash: "PEPPERMINT DASH — SHIFT!",
+      "double-jump": "HOT COCOA: DOUBLE JUMP!",
+    };
+    this.banner(message[kind], 0.45);
+  }
+
+  private activateDash(): void {
+    if (this.paused || this.state !== "running") return;
+
+    const result = activatePeppermintDash(this.powerUpState);
+    if (!result.activated) return;
+
+    this.powerUpState = result.state;
+    this.updatePowerUpHud();
+    audio.sfx("jump");
+    this.banner("PEPPERMINT DASH!", 0.35);
   }
 
   private handleToySoldierContact(soldier: ToySoldier): void {
@@ -1205,6 +1317,12 @@ export class LevelScene extends Phaser.Scene {
       emitting: false,
     });
     this.sparkle.setDepth(8);
+
+    this.shieldAura = this.add
+      .circle(0, 0, 26, 0x9be8ff, 0.12)
+      .setStrokeStyle(3, 0xbdeaff, 0.95)
+      .setDepth(5)
+      .setVisible(false);
   }
 
   private createInput(): void {
@@ -1222,6 +1340,7 @@ export class LevelScene extends Phaser.Scene {
     // Space/W/Up/Enter are HARDCODED jump alternates so the game stays playable even
     // when a user has remapped their primary jump key to something unusual (a11y #11).
     for (const key of ["SPACE", "UP", "W", "ENTER"]) onKey(keyboard, key, () => this.pressJump());
+    onKey(keyboard, "SHIFT", () => this.activateDash());
     // Esc is context-aware (pause while running, exit after a run ends) — kept hardcoded.
     onKey(keyboard, "ESC", () => {
       if (this.panelAction || this.state === "dead") this.scene.start("Title");
@@ -1257,7 +1376,7 @@ export class LevelScene extends Phaser.Scene {
 
     // Tap or click to jump; hold for a higher jump. HUD buttons handle their own taps.
     this.input.on("pointerdown", (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.includes(this.pauseButton) || over.includes(this.musicText)) return;
+      if (over.includes(this.pauseButton) || over.includes(this.musicText) || over.includes(this.dashButton)) return;
       this.pointerHeld = true;
       this.pressJump();
     });
@@ -1429,6 +1548,25 @@ export class LevelScene extends Phaser.Scene {
     };
     this.pauseButton = button(VIEW_WIDTH - 16, "II", () => this.setPaused(!this.paused));
     this.musicText = button(VIEW_WIDTH - 60, this.musicLabel(audio.isMusicOn), () => this.toggleMusic());
+    this.powerUpText = hud(
+      this.add
+        .text(VIEW_WIDTH - 18, 60, "", { ...HUD_STYLE, fontSize: "13px", color: "#bdeaff" })
+        .setOrigin(1, 0.5),
+    );
+    this.dashButton = hud(
+      this.add
+        .text(VIEW_WIDTH - 18, VIEW_HEIGHT - 28, "DASH", {
+          ...HUD_STYLE,
+          fontSize: "14px",
+          backgroundColor: "#31566a",
+          padding: { x: 10, y: 7 },
+        })
+        .setOrigin(1, 0.5)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerdown", () => this.activateDash()),
+    )
+      .setVisible(false)
+      .setDepth(60);
     // Keep HUD buttons above the pause overlay so they stay tappable.
     this.pauseButton.setDepth(60);
     this.musicText.setDepth(60);
@@ -1446,6 +1584,30 @@ export class LevelScene extends Phaser.Scene {
         .setAlpha(0),
     );
     this.captionText.setDepth(60);
+    this.updatePowerUpHud();
+  }
+
+  private updatePowerUpHud(): void {
+    const state = this.powerUpState;
+    const label = state.shieldAvailable
+      ? "SNOWFLAKE SHIELD"
+      : state.dashAvailable
+        ? "PEPPERMINT DASH · SHIFT"
+        : state.dashSeconds > 0
+          ? `DASH ${Math.ceil(state.dashSeconds)}s`
+          : state.doubleJumpAvailable
+            ? `COCOA DOUBLE JUMP ${Math.ceil(state.doubleJumpSeconds)}s`
+            : "";
+    this.powerUpText.setText(label);
+    this.shieldAura
+      .setPosition(this.elf.sprite.x, this.elf.sprite.y - 20)
+      .setVisible(state.shieldAvailable);
+
+    const dashReady = state.dashAvailable || state.dashSeconds > 0;
+    this.dashButton.setVisible(dashReady);
+    if (dashReady) {
+      this.dashButton.setText(state.dashSeconds > 0 ? `DASH ${Math.ceil(state.dashSeconds)}s` : "DASH");
+    }
   }
 
   private showCaption(text: string): void {
