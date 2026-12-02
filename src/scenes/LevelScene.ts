@@ -149,7 +149,6 @@ export class LevelScene extends Phaser.Scene {
   private freezeTime = 0;
   private lifeLossPending = false;
   private enemyHitsText!: Phaser.GameObjects.Text;
-  private steeringMode: "normal" | "boost" | "brake" = "normal";
 
   constructor() {
     super("Level");
@@ -276,6 +275,20 @@ export class LevelScene extends Phaser.Scene {
 
     if (this.state !== "dead") this.updateElfVisual(body, grounded);
 
+    // Make boost/slow visually clearer by changing dust emission rate only.
+    if (this.state === "running") {
+      const boosting = this.steeringMode === "boost";
+      const braking = this.steeringMode === "brake";
+
+      if (boosting) {
+        this.trail.frequency = 30;   // more particles when boosting
+      } else if (braking) {
+        this.trail.frequency = 110;  // fewer particles when braking
+      } else {
+        this.trail.frequency = 70;   // default from createEffects
+      }
+    }
+
     if (grounded && !this.wasGrounded && this.state !== "dead") this.onLand();
     this.wasGrounded = grounded;
 
@@ -296,8 +309,6 @@ export class LevelScene extends Phaser.Scene {
     if (this.inBossFight()) {
       // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
       // Right moves forward, left moves backward (to line up stomps), nothing pressed = stand still.
-      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
-
       const target =
         left === right
           ? 0
@@ -310,8 +321,6 @@ export class LevelScene extends Phaser.Scene {
       // Constant run: ease toward the level's speed, faster or slower if steering.
       const backwards = BRAKE;
       const multiplier = left === right ? 1 : right ? BOOST : backwards;
-      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
-
       const target = this.def.runSpeed * multiplier;
       const blend = 1 - Math.exp(-ACCELERATION * dt);
       body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
@@ -344,30 +353,7 @@ export class LevelScene extends Phaser.Scene {
       this.freezeTime > 0,
       this.invulnerability,
     );
-
-    const boosting = this.steeringMode === "boost";
-    const braking = this.steeringMode === "brake";
-
     this.trail.emitting = grounded && speed > 120;
-
-    // Make the dust trail visually reflect steering: much more intense when boosting,
-    // clearly softer when braking, default in normal auto-run.
-    if (boosting) {
-      // Boost: more particles (lower frequency), faster streaks, slightly larger.
-      this.trail.setSpeedX({ min: -170, max: -80 });
-      this.trail.setFrequency(30);
-      this.trail.setScale({ start: 1.1, end: 0 });
-    } else if (braking) {
-      // Brake: fewer particles (higher frequency), slower streaks, smaller.
-      this.trail.setSpeedX({ min: -50, max: -15 });
-      this.trail.setFrequency(110);
-      this.trail.setScale({ start: 0.6, end: 0 });
-    } else {
-      // Normal auto-run.
-      this.trail.setSpeedX({ min: -100, max: -40 });
-      this.trail.setFrequency(70);
-      this.trail.setScale({ start: 0.85, end: 0 });
-    }
   }
 
   private updateSnowmen(): void {
