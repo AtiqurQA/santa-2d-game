@@ -123,7 +123,10 @@ export const LEVELS: LevelDef[] = [
       { kind: "island", width: 380, moving: true },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
-      { kind: "run", length: 300, gifts: 2, snowmen: 1, checkpoint: true },
+      // Checkpoints removed from L1 and L2 per playtest feedback — respawn at the
+      // level's start instead of mid-level, so the mental model matches "sleigh =
+      // level boundary". L3 keeps its mid-checkpoint because it's the hardest.
+      { kind: "run", length: 300, gifts: 2, snowmen: 1 },
     ],
     spawns: [
       { kind: "gift", x: 1650 },
@@ -167,7 +170,9 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       { kind: "run", length: 400, gifts: 3, snowmen: 1 },
       { kind: "gap", width: 160 },
-      { kind: "run", length: 300, throwers: 1, checkpoint: true },
+      // Checkpoint removed — see note on L1. Respawning at L2 start keeps the
+      // "where do I come back to?" mental model simple.
+      { kind: "run", length: 300, throwers: 1 },
     ],
     spawns: [
       { kind: "gift", x: 1400 },
