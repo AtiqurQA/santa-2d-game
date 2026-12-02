@@ -149,7 +149,6 @@ export class LevelScene extends Phaser.Scene {
   private freezeTime = 0;
   private lifeLossPending = false;
   private enemyHitsText!: Phaser.GameObjects.Text;
-  private steeringMode: "normal" | "boost" | "brake" = "normal";
 
   constructor() {
     super("Level");
@@ -296,8 +295,6 @@ export class LevelScene extends Phaser.Scene {
     if (this.inBossFight()) {
       // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
       // Right moves forward, left moves backward (to line up stomps), nothing pressed = stand still.
-      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
-
       const target =
         left === right
           ? 0
@@ -310,8 +307,6 @@ export class LevelScene extends Phaser.Scene {
       // Constant run: ease toward the level's speed, faster or slower if steering.
       const backwards = BRAKE;
       const multiplier = left === right ? 1 : right ? BOOST : backwards;
-      this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
-
       const target = this.def.runSpeed * multiplier;
       const blend = 1 - Math.exp(-ACCELERATION * dt);
       body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
@@ -344,27 +339,7 @@ export class LevelScene extends Phaser.Scene {
       this.freezeTime > 0,
       this.invulnerability,
     );
-
-    const boosting = this.steeringMode === "boost";
-    const braking = this.steeringMode === "brake";
-
     this.trail.emitting = grounded && speed > 120;
-
-    // Make the dust trail visually reflect steering: more intense when boosting,
-    // softer when braking, default in normal auto-run.
-    if (boosting) {
-      this.trail.setSpeedX({ min: -140, max: -60 });
-      this.trail.setFrequency(45);
-      this.trail.setScale({ start: 1.0, end: 0 });
-    } else if (braking) {
-      this.trail.setSpeedX({ min: -60, max: -20 });
-      this.trail.setFrequency(95);
-      this.trail.setScale({ start: 0.5, end: 0 });
-    } else {
-      this.trail.setSpeedX({ min: -90, max: -30 });
-      this.trail.setFrequency(70);
-      this.trail.setScale({ start: 0.8, end: 0 });
-    }
   }
 
   private updateSnowmen(): void {
@@ -1093,6 +1068,8 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
+    // Side bump into the Snow King: treat as a shove + reward instead of a freezing
+    // hit. This makes grazing the hat feel fair and gives the player a gift to chase.
     const wasVulnerable = this.invulnerability === 0;
     this.takeEnemyHit();
     if (wasVulnerable && this.state === "running") {
@@ -1102,6 +1079,12 @@ export class LevelScene extends Phaser.Scene {
       const away = this.player.x < boss.x ? -1 : 1;
       playerBody.setVelocity(away * BUMP_KNOCKBACK_X, -BUMP_KNOCKBACK_Y);
       this.knockback = BUMP_KNOCKBACK_TIME;
+
+      // Drop a temporary gift when bumping the king. The player can back up and
+      // collect it before it fades.
+      const giftX = boss.x + away * 70;
+      const giftY = GROUND_TOP - 40;
+      this.spawnBossBumpGift(giftX, giftY);
     }
   }
 
@@ -1135,6 +1118,38 @@ export class LevelScene extends Phaser.Scene {
     this.checkpoints.forEach((item) => item.setActiveCheckpoint(item === checkpoint));
     audio.sfx("gift");
     this.banner("Checkpoint!", 0.45);
+  }
+
+  private spawnBossBumpGift(x: number, y: number): void {
+    // Use the first gift texture for this special drop. It flashes for a short
+    // time then disappears if not collected.
+    const gift = this.giftGroup.create(x, y, GIFT_KEYS[0]) as Phaser.Physics.Arcade.Sprite;
+    gift.setDepth(5);
+
+    const body = gift.body as Phaser.Physics.Arcade.StaticBody;
+    body.enable = true;
+
+    // Flash and bob for ~4 seconds.
+    this.tweens.add({
+      targets: gift,
+      y: y - 6,
+      alpha: { from: 1, to: 0.3 },
+      duration: 320,
+      yoyo: true,
+      repeat: 12,
+      ease: "Sine.inOut",
+    });
+
+    // Auto-destroy if not collected after a reasonable time.
+    this.time.delayedCall(4500, () => {
+      if (!gift.active) return;
+      this.tweens.add({
+        targets: gift,
+        alpha: 0,
+        duration: 260,
+        onComplete: () => gift.destroy(),
+      });
+    });
   }
 
   private createEffects(): void {
