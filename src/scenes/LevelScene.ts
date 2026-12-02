@@ -11,16 +11,32 @@ import {
   JUMP_BUFFER,
   JUMP_CUT,
   JUMP_SPEED,
+  PRESENTS_REQUIRED_RATIO,
   START_LIVES,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from "../config";
+import { Checkpoint } from "../entities/Checkpoint";
+import { Elf } from "../entities/Elf";
+import { Snowball } from "../entities/Snowball";
+import { SnowmanBoss } from "../entities/SnowmanBoss";
+import { SnowmanThrower } from "../entities/SnowmanThrower";
 import { onKey } from "../input";
 import { starsFor } from "../progress";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
 import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
+type BossPhase =
+  | "dormant"
+  | "rest"
+  | "charge-warning"
+  | "charging"
+  | "snowball-warning"
+  | "volley"
+  | "icicle-warning"
+  | "recover"
+  | "defeated";
 
 const MOVING_PLATFORM_SPEED = 40;
 
@@ -34,13 +50,24 @@ const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
 
 export const RESULTS_KEY = "results";
 export const LIVES_KEY = "lives";
-const SNOWMAN_HITS_KEY = "snowman-hits";
+const ENEMY_HITS_KEY = "enemy-hits";
 
 /** Resets the run: full lives and no gifts recorded. */
 export function startRun(registry: Phaser.Data.DataManager): void {
   registry.set(RESULTS_KEY, []);
   registry.set(LIVES_KEY, START_LIVES);
-  registry.set(SNOWMAN_HITS_KEY, 0);
+  registry.set(ENEMY_HITS_KEY, 0);
+}
+
+export function getHighestUnlockedLevel(registry: Phaser.Data.DataManager): number {
+  const results = registry.get(RESULTS_KEY) as number[] | undefined;
+  let highestUnlocked = 0;
+  for (let index = 0; index < LEVELS.length - 1; index += 1) {
+    const required = Math.ceil(buildLevel(LEVELS[index]).gifts.length * PRESENTS_REQUIRED_RATIO);
+    if ((results?.[index] ?? 0) < required) break;
+    highestUnlocked = index + 1;
+  }
+  return highestUnlocked;
 }
 
 export class LevelScene extends Phaser.Scene {
@@ -55,8 +82,24 @@ export class LevelScene extends Phaser.Scene {
 
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
-  private elf!: Phaser.GameObjects.Sprite;
+  private elf!: Elf;
   private snowmen!: Phaser.Physics.Arcade.Group;
+  private throwers: SnowmanThrower[] = [];
+  private checkpoints: Checkpoint[] = [];
+  private snowballs!: Phaser.Physics.Arcade.Group;
+  private boss?: SnowmanBoss;
+  private bossGate?: Phaser.GameObjects.Rectangle;
+  private bossGateLabel?: Phaser.GameObjects.Text;
+  private bossHealthBackground?: Phaser.GameObjects.Rectangle;
+  private bossHealthFill?: Phaser.GameObjects.Rectangle;
+  private bossHealthLabel?: Phaser.GameObjects.Text;
+  private bossPhase: BossPhase = "dormant";
+  private bossPhaseTimer = 0;
+  private bossAttackIndex = 0;
+  private bossShotsRemaining = 0;
+  private bossShotTimer = 0;
+  private bossStompCooldown = 0;
+  private checkpointX = 140;
   private backdrop!: Backdrop;
   private landDust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -83,7 +126,7 @@ export class LevelScene extends Phaser.Scene {
   private panelAction?: () => void;
 
   private gifts = 0;
-  private snowmanHits = 0;
+  private enemyHits = 0;
   private coyote = 0;
   private jumpBuffer = 0;
   private rising = false;
@@ -91,25 +134,26 @@ export class LevelScene extends Phaser.Scene {
   private invulnerability = 0;
   private freezeTime = 0;
   private lifeLossPending = false;
-  private snowmanHitsText!: Phaser.GameObjects.Text;
+  private enemyHitsText!: Phaser.GameObjects.Text;
 
   constructor() {
     super("Level");
   }
 
-  init(data: { level?: number; transitioned?: boolean }): void {
+  init(data: { level?: number; checkpointX?: number; transitioned?: boolean }): void {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
+    this.checkpointX = data.checkpointX ?? 140;
     this.transitioned = data.transitioned ?? false;
     this.def = LEVELS[this.levelIndex];
     this.layout = buildLevel(this.def);
     if (
       typeof this.registry.get(LIVES_KEY) !== "number" ||
-      typeof this.registry.get(SNOWMAN_HITS_KEY) !== "number"
+      typeof this.registry.get(ENEMY_HITS_KEY) !== "number"
     ) {
       startRun(this.registry);
     }
     this.lives = this.registry.get(LIVES_KEY) as number;
-    this.snowmanHits = this.registry.get(SNOWMAN_HITS_KEY) as number;
+    this.enemyHits = this.registry.get(ENEMY_HITS_KEY) as number;
     this.state = "intro";
     this.paused = false;
     this.pauseLayer = undefined;
@@ -124,6 +168,18 @@ export class LevelScene extends Phaser.Scene {
     this.invulnerability = 0;
     this.freezeTime = 0;
     this.lifeLossPending = false;
+    this.boss = undefined;
+    this.bossGate = undefined;
+    this.bossGateLabel = undefined;
+    this.bossHealthBackground = undefined;
+    this.bossHealthFill = undefined;
+    this.bossHealthLabel = undefined;
+    this.bossPhase = "dormant";
+    this.bossPhaseTimer = 0;
+    this.bossAttackIndex = 0;
+    this.bossShotsRemaining = 0;
+    this.bossShotTimer = 0;
+    this.bossStompCooldown = 0;
   }
 
   create(): void {
@@ -151,7 +207,6 @@ export class LevelScene extends Phaser.Scene {
     // Pause automatically when the window loses focus (e.g. alt-tab).
     this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.events.off("postupdate", this.syncElf);
       this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur);
       audio.setPaused(false);
     });
@@ -168,6 +223,7 @@ export class LevelScene extends Phaser.Scene {
     const grounded = body.blocked.down || body.touching.down;
     this.invulnerability = Math.max(0, this.invulnerability - dt);
     this.freezeTime = Math.max(0, this.freezeTime - dt);
+    this.bossStompCooldown = Math.max(0, this.bossStompCooldown - dt);
     this.updateSnowmen();
     this.updateMovingPlatforms();
 
@@ -177,6 +233,9 @@ export class LevelScene extends Phaser.Scene {
     }
 
     if (this.state === "running") {
+      this.updateThrowers(dt);
+      this.updateBoss(dt);
+      this.cleanupSnowballs();
       if (this.freezeTime > 0) {
         body.setVelocity(0, 0);
         this.coyote = 0;
@@ -186,7 +245,12 @@ export class LevelScene extends Phaser.Scene {
         this.updateMovement(dt, body, grounded);
       }
       if (this.player.y > VIEW_HEIGHT + 60) this.die(false);
-      if (this.player.x >= this.layout.goalX - 40) this.finish();
+      if (
+        this.player.x >= this.layout.goalX - 40 &&
+        (!this.boss || this.boss.defeated)
+      ) {
+        this.finish();
+      }
     } else if (this.state === "finished" || this.state === "intro") {
       body.setVelocityX(body.velocity.x * Math.exp(-dt * 6));
     }
@@ -235,26 +299,14 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private updateElfVisual(body: Phaser.Physics.Arcade.Body, grounded: boolean): void {
-    const speed = Math.abs(body.velocity.x);
-    if (!grounded) {
-      this.elf.anims.stop();
-      this.elf.setTexture("elf-jump");
-      this.elf.setAngle(Phaser.Math.Clamp(body.velocity.y / 60, -8, 10));
-    } else if (speed > 30) {
-      this.elf.play("elf-run", true);
-      this.elf.anims.timeScale = Phaser.Math.Clamp(speed / this.def.runSpeed, 0.5, 1.5);
-      this.elf.setAngle(0);
-    } else {
-      this.elf.anims.stop();
-      this.elf.setTexture("elf-idle");
-      this.elf.setAngle(0);
-    }
-    this.trail.emitting = grounded && speed > 120;
-    if (this.freezeTime > 0) this.elf.setTint(0x9bd5ed);
-    else this.elf.clearTint();
-    this.elf.setAlpha(
-      this.invulnerability > 0 && Math.floor(this.invulnerability * 12) % 2 === 0 ? 0.45 : 1,
+    const speed = this.elf.updateVisual(
+      body,
+      grounded,
+      this.def.runSpeed,
+      this.freezeTime > 0,
+      this.invulnerability,
     );
+    this.trail.emitting = grounded && speed > 120;
   }
 
   private updateSnowmen(): void {
@@ -288,21 +340,13 @@ export class LevelScene extends Phaser.Scene {
     }
   }
 
-  /** Keeps the drawn elf glued to the physics body after the physics step. */
-  private syncElf = (): void => {
-    const body = this.player.body as Phaser.Physics.Arcade.Body | null;
-    if (body) this.elf.setPosition(body.center.x, body.bottom + 1);
-  };
-
   private onLand(): void {
     this.squash(1.25, 0.78);
-    this.landDust.explode(8, this.elf.x, this.elf.y);
+    this.landDust.explode(8, this.elf.sprite.x, this.elf.sprite.y);
   }
 
   private squash(scaleX: number, scaleY: number): void {
-    this.tweens.killTweensOf(this.elf);
-    this.elf.setScale(scaleX, scaleY);
-    this.tweens.add({ targets: this.elf, scaleX: 1, scaleY: 1, duration: 180, ease: "Back.out" });
+    this.elf.squash(scaleX, scaleY);
   }
 
   // ------------------------------------------------------------------- pause
@@ -325,7 +369,7 @@ export class LevelScene extends Phaser.Scene {
       this.physics.pause();
       this.tweens.pauseAll();
       this.time.paused = true;
-      this.elf.anims.pause();
+      this.elf.sprite.anims.pause();
       emitters.forEach((emitter) => emitter.pause());
       this.pointerHeld = false;
       this.pauseLayer = this.createPauseLayer();
@@ -333,7 +377,7 @@ export class LevelScene extends Phaser.Scene {
       this.physics.resume();
       this.tweens.resumeAll();
       this.time.paused = false;
-      this.elf.anims.resume();
+      this.elf.sprite.anims.resume();
       emitters.forEach((emitter) => emitter.resume());
       this.pauseLayer?.destroy();
       this.pauseLayer = undefined;
@@ -381,27 +425,27 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
-  private die(hitSpikes: boolean, frozenBySnowman = false): void {
+  private die(hitSpikes: boolean, frozenByEnemy = false): void {
     if (this.state !== "running") return;
     this.state = "dead";
     this.invulnerability = 0;
     this.freezeTime = 0;
     this.lifeLossPending = false;
-    this.snowmanHits = 0;
-    this.registry.set(SNOWMAN_HITS_KEY, this.snowmanHits);
-    this.snowmanHitsText.setText(`BUMPS ${this.snowmanHits}/3`);
-    if (!frozenBySnowman) audio.sfx("hurt");
+    this.enemyHits = 0;
+    this.registry.set(ENEMY_HITS_KEY, this.enemyHits);
+    this.enemyHitsText.setText(`HITS ${this.enemyHits}/3`);
+    if (!frozenByEnemy) audio.sfx("hurt");
     this.cameras.main.stopFollow();
     this.cameras.main.shake(220, 0.008);
     this.trail.emitting = false;
-    this.elf.setAlpha(1).setTint(0xff8080).setTexture("elf-jump");
-    this.elf.anims.stop();
+    this.elf.sprite.setAlpha(1).setTint(0xff8080).setTexture("elf-jump");
+    this.elf.sprite.anims.stop();
 
     if (hitSpikes) {
       const body = this.player.body as Phaser.Physics.Arcade.Body;
       body.checkCollision.none = true;
       body.setVelocity(-140, -460);
-      this.tweens.add({ targets: this.elf, angle: -200, duration: 900 });
+      this.tweens.add({ targets: this.elf.sprite, angle: -200, duration: 900 });
     }
 
     this.lives -= 1;
@@ -417,13 +461,15 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
-    const message = frozenBySnowman
+    const message = frozenByEnemy
       ? "Frozen solid!"
       : this.lives === 1
         ? "Last life!"
         : `${this.lives} lives left`;
     this.banner(message, 0.9);
-    this.time.delayedCall(1100, () => this.fadeTo(() => this.scene.restart({ level: this.levelIndex })));
+    this.time.delayedCall(1100, () =>
+      this.fadeTo(() => this.scene.restart({ level: this.levelIndex, checkpointX: this.checkpointX })),
+    );
   }
 
   private finish(): void {
@@ -551,6 +597,31 @@ export class LevelScene extends Phaser.Scene {
     }
     this.solids = solids;
 
+    if (layout.bossX !== undefined) {
+      this.boss = new SnowmanBoss(this, layout.bossX);
+      this.bossGate = this.add
+        .rectangle(layout.bossX + 150, GROUND_TOP - 97, 18, 194, 0x7ccfe8, 0.8)
+        .setStrokeStyle(3, 0xf4fbff)
+        .setDepth(6);
+      this.physics.add.existing(this.bossGate, true);
+      this.bossGateLabel = this.add
+        .text(layout.bossX + 150, GROUND_TOP - 205, "STOMP THE SNOW KING", {
+          ...HUD_STYLE,
+          fontSize: "12px",
+          color: "#b9edff",
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      this.add
+        .text(layout.bossX, GROUND_TOP - 126, "SNOW KING", {
+          ...HUD_STYLE,
+          fontSize: "13px",
+          color: "#ffe59a",
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+    }
+
     const movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
     for (const spawn of layout.movingPlatforms) {
       const tile = this.add
@@ -601,6 +672,17 @@ export class LevelScene extends Phaser.Scene {
     this.physics.add.collider(this.snowmen, this.solids);
     this.physics.add.collider(this.snowmen, this.movingPlatforms);
 
+    this.throwers = layout.throwers.map(
+      ({ x }) =>
+        new SnowmanThrower(this, x, (startX, startY, targetX, targetY, velocityX, velocityY, grounded) =>
+          this.launchSnowball(startX, startY, targetX, targetY, velocityX, velocityY, grounded),
+        ),
+    );
+    this.checkpoints = layout.checkpoints.map(
+      ({ x, respawnX }) => new Checkpoint(this, x, respawnX, respawnX === this.checkpointX),
+    );
+    this.snowballs = this.physics.add.group();
+
     this.spikes = this.physics.add.staticGroup();
     for (const x of layout.spikes) {
       const spike = this.spikes.create(x + 16, GROUND_TOP - 12, "spike") as Phaser.Physics.Arcade.Sprite;
@@ -631,29 +713,40 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private createPlayer(): void {
-    this.player = this.physics.add.sprite(140, GROUND_TOP - 30, "elf-idle").setVisible(false);
-    this.player.setSize(18, 33).setOffset(7, 6);
-    this.player.setCollideWorldBounds(true);
-
-    this.elf = this.add.sprite(140, GROUND_TOP, "elf-idle").setOrigin(0.5, 1).setDepth(6);
-    this.events.on("postupdate", this.syncElf);
+    this.elf = new Elf(this, this.checkpointX, GROUND_TOP);
+    this.player = this.elf.physicsBody;
 
     this.physics.add.collider(this.player, this.solids);
+    if (this.boss) {
+      this.physics.add.collider(this.player, this.boss, () => this.handleBossContact());
+    }
+    if (this.bossGate) this.physics.add.collider(this.player, this.bossGate);
     this.physics.add.collider(this.player, this.movingPlatforms);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
     this.physics.add.overlap(this.player, this.spikes, () => this.die(true));
-    this.physics.add.overlap(this.player, this.snowmen, () => this.hitSnowman());
+    this.snowmen.getChildren().forEach((snowman) =>
+      this.physics.add.overlap(this.player, snowman, () => this.takeEnemyHit()),
+    );
+    this.throwers.forEach((thrower) =>
+      this.physics.add.overlap(this.player, thrower, () => this.takeEnemyHit()),
+    );
+    this.checkpoints.forEach((checkpoint) =>
+      this.physics.add.overlap(this.player, checkpoint, () => this.activateCheckpoint(checkpoint)),
+    );
+    this.physics.add.overlap(this.player, this.snowballs, (_player, snowball) =>
+      this.hitSnowball(snowball as Snowball),
+    );
   }
 
-  private hitSnowman(): void {
+  private takeEnemyHit(): void {
     if (this.state !== "running" || this.invulnerability > 0) return;
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
-    this.snowmanHits += 1;
-    this.registry.set(SNOWMAN_HITS_KEY, this.snowmanHits);
-    this.snowmanHitsText.setText(`BUMPS ${this.snowmanHits}/3`);
+    this.enemyHits += 1;
+    this.registry.set(ENEMY_HITS_KEY, this.enemyHits);
+    this.enemyHitsText.setText(`HITS ${this.enemyHits}/3`);
     this.invulnerability = 1;
     this.freezeTime = 0.65;
     this.coyote = 0;
@@ -662,7 +755,282 @@ export class LevelScene extends Phaser.Scene {
     body.setVelocity(0, 0);
     audio.sfx("hurt");
 
-    if (this.snowmanHits >= 3) this.lifeLossPending = true;
+    if (this.enemyHits >= 3) this.lifeLossPending = true;
+  }
+
+  private launchSnowball(
+    x: number,
+    y: number,
+    targetX: number,
+    targetY: number,
+    playerVelocityX: number,
+    playerVelocityY: number,
+    playerGrounded: boolean,
+  ): void {
+    const snowball = new Snowball(
+      this,
+      x,
+      y,
+      targetX,
+      targetY,
+      playerVelocityX,
+      playerVelocityY,
+      playerGrounded,
+    );
+    this.snowballs.add(snowball, false);
+  }
+
+  private hitSnowball(snowball: Snowball): void {
+    if (!snowball.active) return;
+    snowball.destroy();
+    this.takeEnemyHit();
+  }
+
+  private updateBoss(delta: number): void {
+    const boss = this.boss;
+    if (!boss || boss.defeated) return;
+
+    if (this.bossPhase === "dormant") {
+      if (this.player.x < boss.homeX - 440) return;
+      this.bossPhase = "rest";
+      this.bossPhaseTimer = 0.7;
+      this.bossHealthLabel?.setVisible(true);
+      this.bossHealthBackground?.setVisible(true);
+      this.bossHealthFill?.setVisible(true);
+      this.banner("THE SNOW KING!", 0.6);
+    }
+
+    boss.setFlipX(this.player.x < boss.x);
+    switch (this.bossPhase) {
+      case "rest":
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) this.beginBossAttack();
+        break;
+      case "charge-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0xff8291 : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          const direction = this.player.x < boss.x ? -1 : 1;
+          boss.setFlipX(direction < 0);
+          boss.setVelocityX(direction * 390);
+          this.bossPhase = "charging";
+          this.bossPhaseTimer = 0.58;
+        }
+        break;
+      case "charging": {
+        this.bossPhaseTimer -= delta;
+        const reachedLimit =
+          boss.x <= boss.homeX - 190 ||
+          boss.x >= boss.homeX + 100 ||
+          Math.abs(this.player.x - boss.x) < 56;
+        if (this.bossPhaseTimer <= 0 || reachedLimit) {
+          boss.setVelocityX(0);
+          boss.clearTint();
+          this.bossPhase = "recover";
+          this.bossPhaseTimer = 0.55;
+          this.bossAttackIndex += 1;
+        }
+        break;
+      }
+      case "snowball-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0x84d8ff : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          boss.clearTint();
+          this.bossPhase = "volley";
+          this.bossShotsRemaining = 3;
+          this.bossShotTimer = 0;
+        }
+        break;
+      case "volley":
+        this.bossShotTimer -= delta;
+        if (this.bossShotTimer <= 0 && this.bossShotsRemaining > 0) {
+          this.fireBossSnowball();
+          this.bossShotsRemaining -= 1;
+          this.bossShotTimer = 0.34;
+          if (this.bossShotsRemaining === 0) {
+            this.bossPhase = "recover";
+            this.bossPhaseTimer = 0.55;
+            this.bossAttackIndex += 1;
+          }
+        }
+        break;
+      case "icicle-warning":
+        boss.setTint(Math.floor(this.bossPhaseTimer * 8) % 2 === 0 ? 0x84d8ff : 0xffffff);
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          boss.clearTint();
+          this.dropBossIcicles();
+          this.bossPhase = "recover";
+          this.bossPhaseTimer = 0.65;
+          this.bossAttackIndex += 1;
+        }
+        break;
+      case "recover":
+        boss.setVelocityX(0);
+        boss.clearTint();
+        this.bossPhaseTimer -= delta;
+        if (this.bossPhaseTimer <= 0) {
+          this.bossPhase = "rest";
+          this.bossPhaseTimer = 0.35;
+        }
+        break;
+      case "defeated":
+        break;
+    }
+  }
+
+  private beginBossAttack(): void {
+    switch (this.bossAttackIndex % 3) {
+      case 0:
+        this.bossPhase = "charge-warning";
+        this.bossPhaseTimer = 0.58;
+        break;
+      case 1:
+        this.bossPhase = "snowball-warning";
+        this.bossPhaseTimer = 0.46;
+        break;
+      default:
+        this.bossPhase = "icicle-warning";
+        this.bossPhaseTimer = 0.62;
+        break;
+    }
+  }
+
+  private fireBossSnowball(): void {
+    const boss = this.boss;
+    if (!boss) return;
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const direction = this.player.x < boss.x ? -1 : 1;
+    this.launchSnowball(
+      boss.x + direction * 38,
+      GROUND_TOP - 58,
+      this.player.x,
+      playerBody.center.y,
+      playerBody.velocity.x,
+      playerBody.velocity.y,
+      playerBody.blocked.down || playerBody.touching.down,
+    );
+  }
+
+  private dropBossIcicles(): void {
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const playerSpeed = Phaser.Math.Clamp(playerBody.velocity.x, -120, 180);
+
+    for (let index = 0; index < 3; index += 1) {
+      const fallDelay = 150 + index * 170;
+      const impactTime = fallDelay / 1000 + 0.3;
+      const targetX = Phaser.Math.Clamp(
+        this.player.x + playerSpeed * impactTime,
+        (this.boss?.homeX ?? this.player.x) - 190,
+        (this.boss?.homeX ?? this.player.x) + 190,
+      );
+      const marker = this.add
+        .rectangle(targetX, GROUND_TOP - 4, 34, 5, 0xff5d73, 0.95)
+        .setDepth(4);
+      this.tweens.add({ targets: marker, alpha: 0.2, duration: 100, yoyo: true, repeat: -1 });
+
+      this.time.delayedCall(fallDelay, () => {
+        marker.destroy();
+        if (this.state !== "running" || this.boss?.defeated) return;
+
+        const icicle = this.physics.add
+          .sprite(targetX, GROUND_TOP - 210, "spike")
+          .setFlipY(true)
+          .setDepth(6);
+        const icicleBody = icicle.body as Phaser.Physics.Arcade.Body;
+        icicleBody.setAllowGravity(false).setSize(16, 20).setVelocityY(700);
+        this.physics.add.overlap(this.player, icicle, () => {
+          if (!icicle.active) return;
+          icicle.destroy();
+          this.takeEnemyHit();
+        });
+        this.physics.add.collider(icicle, this.solids, () => icicle.destroy());
+        this.time.delayedCall(1500, () => icicle.destroy());
+      });
+    }
+  }
+
+  private handleBossContact(): void {
+    const boss = this.boss;
+    if (!boss || boss.defeated || this.state !== "running") return;
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const bossBody = boss.body as Phaser.Physics.Arcade.Body;
+    const stompedFromAbove =
+      (playerBody.blocked.down || playerBody.touching.down) && bossBody.touching.up;
+
+    if (stompedFromAbove && this.bossStompCooldown === 0) {
+      this.bossStompCooldown = 0.6;
+      playerBody.setVelocityY(-420);
+      boss.setVelocityX(0);
+      const hitsRemaining = boss.stomp();
+      if (this.bossHealthFill) this.bossHealthFill.width = 224 * (hitsRemaining / 3);
+      boss.setTint(hitsRemaining === 0 ? 0xffd34f : 0x9be8ff);
+      audio.sfx("gift");
+
+      if (hitsRemaining === 0) {
+        this.bossPhase = "defeated";
+        this.bossHealthLabel?.setText("SNOW KING DEFEATED — SLEIGH AHEAD");
+        const gateBody = this.bossGate?.body as Phaser.Physics.Arcade.StaticBody | undefined;
+        if (gateBody) gateBody.enable = false;
+        if (this.bossGate) {
+          this.tweens.add({
+            targets: this.bossGate,
+            y: this.bossGate.y - 42,
+            alpha: 0,
+            duration: 420,
+            onComplete: () => this.bossGate?.destroy(),
+          });
+        }
+        this.bossGateLabel?.destroy();
+        this.banner("BOSS DEFEATED!", 0.55);
+      } else {
+        this.bossPhase = "recover";
+        this.bossPhaseTimer = 0.6;
+        this.bossAttackIndex += 1;
+        this.time.delayedCall(220, () => {
+          if (boss.active && !boss.defeated) boss.clearTint();
+        });
+        this.banner(`${hitsRemaining} STOMPS LEFT`, 0.3);
+      }
+      return;
+    }
+
+    this.takeEnemyHit();
+  }
+
+  private updateThrowers(delta: number): void {
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    for (const thrower of this.throwers) {
+      thrower.step(
+        delta,
+        this.player.x,
+        body.center.y,
+        body.velocity.x,
+        body.velocity.y,
+        body.blocked.down || body.touching.down,
+      );
+    }
+  }
+
+  private cleanupSnowballs(): void {
+    const leftEdge = this.cameras.main.scrollX - 100;
+    for (const child of this.snowballs.getChildren()) {
+      const snowball = child as Snowball;
+      if (snowball.active && (snowball.x < leftEdge || snowball.y > VIEW_HEIGHT + 100)) {
+        snowball.destroy();
+      }
+    }
+  }
+
+  private activateCheckpoint(checkpoint: Checkpoint): void {
+    if (this.state !== "running" || checkpoint.respawnX <= this.checkpointX) return;
+    this.checkpointX = checkpoint.respawnX;
+    this.checkpoints.forEach((item) => item.setActiveCheckpoint(item === checkpoint));
+    audio.sfx("gift");
+    this.banner("Checkpoint!", 0.45);
   }
 
   private createEffects(): void {
@@ -685,7 +1053,7 @@ export class LevelScene extends Phaser.Scene {
       alpha: { start: 0.7, end: 0 },
       gravityY: 200,
       frequency: 70,
-      follow: this.elf,
+      follow: this.elf.sprite,
       followOffset: { x: -6, y: -2 },
       emitting: false,
     });
@@ -726,7 +1094,9 @@ export class LevelScene extends Phaser.Scene {
     });
     onKey(keyboard, "R", () => {
       // Restarting is free, so only allow it mid-run (not to skip a game over).
-      if (this.state === "running" && !this.paused) this.scene.restart({ level: this.levelIndex });
+      if (this.state === "running" && !this.paused) {
+        this.scene.restart({ level: this.levelIndex, checkpointX: this.checkpointX });
+      }
     });
 
     // Tap or click to jump; hold for a higher jump. HUD buttons handle their own taps.
@@ -801,7 +1171,7 @@ export class LevelScene extends Phaser.Scene {
       if (index >= this.lives) heart.setTint(0x31566a).setAlpha(0.6);
       this.hearts.push(heart);
     }
-    this.snowmanHitsText = hud(
+    this.enemyHitsText = hud(
       this.add
         .text(bumpsX, 60, `BUMPS ${this.snowmanHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
         .setOrigin(0, 0.5),
@@ -814,6 +1184,28 @@ export class LevelScene extends Phaser.Scene {
     );
     hud(this.add.rectangle(VIEW_WIDTH / 2, 48, 200, 8, 0x31566a).setStrokeStyle(2, 0xfff8dc));
     this.progressFill = hud(this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 4, 0xffd34f).setOrigin(0, 0.5));
+
+    if (this.boss) {
+      this.bossHealthLabel = hud(
+        this.add
+          .text(VIEW_WIDTH / 2, 78, "SNOW KING", {
+            ...HUD_STYLE,
+            fontSize: "13px",
+            color: "#b9edff",
+          })
+          .setOrigin(0.5)
+          .setVisible(false),
+      );
+      this.bossHealthBackground = hud(
+        this.add
+          .rectangle(VIEW_WIDTH / 2, 98, 232, 12, 0x31566a)
+          .setStrokeStyle(2, 0xfff8dc)
+          .setVisible(false),
+      );
+      this.bossHealthFill = hud(
+        this.add.rectangle(VIEW_WIDTH / 2 - 112, 98, 224, 8, 0xd6334a).setOrigin(0, 0.5).setVisible(false),
+      );
+    }
 
     const button = (x: number, label: string, onTap: () => void) =>
       hud(
