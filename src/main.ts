@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { GRAVITY, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
+import { EndingScene } from "./scenes/EndingScene";
 import { LevelScene } from "./scenes/LevelScene";
 import { TitleScene } from "./scenes/TitleScene";
 import "./style.css";
@@ -25,7 +26,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [TitleScene, LevelScene],
+  scene: [TitleScene, LevelScene, EndingScene],
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));

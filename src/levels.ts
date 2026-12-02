@@ -22,7 +22,7 @@ export type Chunk =
   | { kind: "gap"; width: number }
   | { kind: "spikes"; count: number }
   | { kind: "steps" }
-  | { kind: "island"; width: number }
+  | { kind: "island"; width: number; moving?: boolean }
   | { kind: "high"; length: number; gifts: number };
 
 export type SpawnKind = "snowman" | "gift";
@@ -57,6 +57,7 @@ export interface BuiltLevel {
   spikes: number[];
   gifts: { x: number; y: number }[];
   snowmen: { x: number; left: number; right: number }[];
+  movingPlatforms: { x: number; w: number; top: number; bottom: number }[];
   decor: { x: number; key: string }[];
 }
 
@@ -66,6 +67,8 @@ const GIFT_GROUND_Y = GROUND_TOP - 22;
 const GIFT_AIR_Y = GROUND_TOP - 115;
 const GIFT_PEAK_Y = GROUND_TOP - 150;
 const SPAWN_PATROL_RANGE = 70;
+/** How far a moving platform travels above and below its resting height. */
+const MOVING_PLATFORM_TRAVEL = 80;
 
 export const LEVELS: LevelDef[] = [
   {
@@ -95,7 +98,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 140 },
       { kind: "run", length: 300 },
-      { kind: "island", width: 380 },
+      { kind: "island", width: 380, moving: true },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
@@ -130,13 +133,13 @@ export const LEVELS: LevelDef[] = [
       { kind: "steps" },
       { kind: "gap", width: 150 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
-      { kind: "island", width: 420 },
+      { kind: "island", width: 420, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 300, gifts: 3 },
       { kind: "gap", width: 170 },
       { kind: "run", length: 260 },
-      { kind: "island", width: 440 },
+      { kind: "island", width: 440, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 400, gifts: 3 },
@@ -170,14 +173,14 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 220 },
       { kind: "gap", width: 180 },
       { kind: "high", length: 360, gifts: 3 },
-      { kind: "island", width: 460 },
+      { kind: "island", width: 460, moving: true },
       { kind: "run", length: 260, gifts: 2 },
       { kind: "steps" },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 240 },
       { kind: "gap", width: 190 },
       { kind: "run", length: 240, gifts: 2 },
-      { kind: "island", width: 480 },
+      { kind: "island", width: 480, moving: true },
       { kind: "run", length: 300, gifts: 2 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 220 },
@@ -226,6 +229,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     spikes: [],
     gifts: [],
     snowmen: [],
+    movingPlatforms: [],
     decor: [],
   };
   let x = 0;
@@ -298,8 +302,18 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         break;
       }
       case "island": {
-        const platform = { x: x + chunk.width / 2 - 70, y: GROUND_TOP - 60, w: 140 };
-        level.platforms.push(platform);
+        const restY = GROUND_TOP - 60;
+        const platform = { x: x + chunk.width / 2 - 70, y: restY, w: 140 };
+        if (chunk.moving) {
+          level.movingPlatforms.push({
+            x: platform.x,
+            w: platform.w,
+            top: restY - MOVING_PLATFORM_TRAVEL,
+            bottom: restY,
+          });
+        } else {
+          level.platforms.push(platform);
+        }
         row(level.gifts, platform.x, platform.w, 2, platform.y - 22);
         x += chunk.width;
         break;

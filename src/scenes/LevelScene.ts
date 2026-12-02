@@ -21,6 +21,8 @@ import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
 
+const MOVING_PLATFORM_SPEED = 40;
+
 const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   fontFamily: "monospace",
   fontSize: "16px",
@@ -59,6 +61,7 @@ export class LevelScene extends Phaser.Scene {
   private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
   private solids: Phaser.GameObjects.TileSprite[] = [];
+  private movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
   private spikes!: Phaser.Physics.Arcade.StaticGroup;
   private giftGroup!: Phaser.Physics.Arcade.StaticGroup;
 
@@ -161,6 +164,7 @@ export class LevelScene extends Phaser.Scene {
     this.invulnerability = Math.max(0, this.invulnerability - dt);
     this.freezeTime = Math.max(0, this.freezeTime - dt);
     this.updateSnowmen();
+    this.updateMovingPlatforms();
 
     if (this.lifeLossPending && this.freezeTime === 0) {
       this.lifeLossPending = false;
@@ -261,6 +265,21 @@ export class LevelScene extends Phaser.Scene {
       snowman.setData("direction", direction);
       snowman.setVelocityX(direction * 55);
       snowman.setFlipX(direction < 0);
+    }
+  }
+
+  private updateMovingPlatforms(): void {
+    for (const tile of this.movingPlatforms) {
+      const body = tile.body as Phaser.Physics.Arcade.Body;
+      const top = tile.getData("top") as number;
+      const bottom = tile.getData("bottom") as number;
+      let direction = tile.getData("direction") as number;
+
+      if (tile.y <= top) direction = 1;
+      else if (tile.y >= bottom) direction = -1;
+
+      tile.setData("direction", direction);
+      body.setVelocityY(direction * MOVING_PLATFORM_SPEED);
     }
   }
 
@@ -434,8 +453,7 @@ export class LevelScene extends Phaser.Scene {
 
     const available = LEVELS.reduce((sum, level) => sum + buildLevel(level).gifts.length, 0);
     const collected = LEVELS.reduce((sum, _level, index) => sum + (results[index] ?? 0), 0);
-    lines.push(`All levels: ${collected} / ${available} gifts`);
-    this.showPanel("Christmas is saved!", stars, lines, "SPACE  play again", () => this.restartRun());
+    this.fadeTo(() => this.scene.start("Ending", { collected, available }));
   }
 
   private showGameOver(): void {
@@ -537,6 +555,28 @@ export class LevelScene extends Phaser.Scene {
     }
     this.solids = solids;
 
+    const movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
+    for (const spawn of layout.movingPlatforms) {
+      const tile = this.add
+        .tileSprite(spawn.x, spawn.bottom, spawn.w, 20, "snow-platform")
+        .setOrigin(0)
+        .setDepth(2);
+      this.physics.add.existing(tile, false);
+      // Dynamic but immovable: patrols between top/bottom, one-way like the static platforms.
+      const body = tile.body as Phaser.Physics.Arcade.Body;
+      body.setImmovable(true);
+      body.setAllowGravity(false);
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+      tile.setData("top", spawn.top);
+      tile.setData("bottom", spawn.bottom);
+      tile.setData("direction", -1);
+      body.setVelocityY(-MOVING_PLATFORM_SPEED);
+      movingPlatforms.push(tile);
+    }
+    this.movingPlatforms = movingPlatforms;
+
     this.snowmen = this.physics.add.group();
     for (const spawn of layout.snowmen) {
       const snowman = this.snowmen.create(spawn.x, GROUND_TOP - 28, "snowman") as Phaser.Physics.Arcade.Sprite;
@@ -548,6 +588,7 @@ export class LevelScene extends Phaser.Scene {
       snowman.setVelocityX(55);
     }
     this.physics.add.collider(this.snowmen, this.solids);
+    this.physics.add.collider(this.snowmen, this.movingPlatforms);
 
     this.spikes = this.physics.add.staticGroup();
     for (const x of layout.spikes) {
@@ -587,6 +628,7 @@ export class LevelScene extends Phaser.Scene {
     this.events.on("postupdate", this.syncElf);
 
     this.physics.add.collider(this.player, this.solids);
+    this.physics.add.collider(this.player, this.movingPlatforms);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
