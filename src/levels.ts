@@ -25,12 +25,22 @@ export type Chunk =
   | { kind: "island"; width: number }
   | { kind: "high"; length: number; gifts: number };
 
+export type SpawnKind = "snowman" | "gift";
+
+/** An enemy or collectible placed at an exact point, independent of the chunk layout. */
+export interface Spawn {
+  x: number;
+  y?: number;
+  kind: SpawnKind;
+}
+
 export interface LevelDef {
   name: string;
   runSpeed: number;
   song: SongId;
   theme: Theme;
   chunks: Chunk[];
+  spawns?: Spawn[];
 }
 
 export interface Rect {
@@ -55,6 +65,7 @@ const SPIKE_PADDING = 160;
 const GIFT_GROUND_Y = GROUND_TOP - 22;
 const GIFT_AIR_Y = GROUND_TOP - 115;
 const GIFT_PEAK_Y = GROUND_TOP - 150;
+const SPAWN_PATROL_RANGE = 70;
 
 export const LEVELS: LevelDef[] = [
   {
@@ -88,6 +99,10 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
+    ],
+    spawns: [
+      { kind: "gift", x: 1650 },
+      { kind: "snowman", x: 1740 },
     ],
   },
   {
@@ -127,6 +142,10 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 160 },
       { kind: "run", length: 300 },
+    ],
+    spawns: [
+      { kind: "gift", x: 1400 },
+      { kind: "snowman", x: 1460 },
     ],
   },
   {
@@ -168,6 +187,10 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 260 },
       { kind: "gap", width: 180 },
       { kind: "run", length: 300, gifts: 3, snowmen: 1 },
+    ],
+    spawns: [
+      { kind: "gift", x: 1400 },
+      { kind: "snowman", x: 1470 },
     ],
   },
 ];
@@ -281,6 +304,19 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         x += chunk.width;
         break;
       }
+    }
+  }
+
+  // Explicit spawn points, placed independently of the chunk layout above.
+  for (const spawn of def.spawns ?? []) {
+    if (spawn.kind === "gift") {
+      level.gifts.push({ x: spawn.x, y: spawn.y ?? GIFT_GROUND_Y });
+    } else {
+      level.snowmen.push({
+        x: spawn.x,
+        left: spawn.x - SPAWN_PATROL_RANGE,
+        right: spawn.x + SPAWN_PATROL_RANGE,
+      });
     }
   }
 

@@ -47,6 +47,8 @@ export class LevelScene extends Phaser.Scene {
   private state: State = "intro";
   private paused = false;
   private lives = START_LIVES;
+  /** True when this level was entered via "next level" rather than a fresh start. */
+  private transitioned = false;
 
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -91,8 +93,9 @@ export class LevelScene extends Phaser.Scene {
     super("Level");
   }
 
-  init(data: { level?: number }): void {
+  init(data: { level?: number; transitioned?: boolean }): void {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
+    this.transitioned = data.transitioned ?? false;
     this.def = LEVELS[this.levelIndex];
     this.layout = buildLevel(this.def);
     if (
@@ -422,7 +425,9 @@ export class LevelScene extends Phaser.Scene {
 
     if (this.levelIndex < LEVELS.length - 1) {
       this.showPanel("Level complete!", stars, lines, "SPACE  next level", () =>
-        this.fadeTo(() => this.scene.start("Level", { level: this.levelIndex + 1 })),
+        this.fadeTo(() =>
+          this.scene.start("Level", { level: this.levelIndex + 1, transitioned: true }),
+        ),
       );
       return;
     }
@@ -767,11 +772,50 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private playIntro(): void {
-    this.banner(this.def.name, 0.7);
+    const start = () => {
+      this.banner(this.def.name, 0.7);
+      this.time.delayedCall(1100, () => {
+        this.banner("GO!", 0.25);
+        audio.sfx("go");
+        this.state = "running";
+      });
+    };
+    if (this.transitioned) this.showTransitionCard(start);
+    else start();
+  }
+
+  /** Shown only when moving straight from one level into the next (not a fresh start). */
+  private showTransitionCard(onDone: () => void): void {
+    const depth = 40;
+    const text = (y: number, value: string, size: number, color: string) =>
+      this.add
+        .text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" })
+        .setOrigin(0.5);
+    const dim = this.add
+      .rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.45)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(depth);
+    const card = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10).setScrollFactor(0).setDepth(depth + 1);
+    card.add([
+      this.add.rectangle(0, 0, 440, 190, 0xfff5d9).setStrokeStyle(5, 0x31566a),
+      text(-46, `LEVEL ${this.levelIndex + 1} OF ${LEVELS.length}`, 16, "#6a8592"),
+      text(-10, this.def.name.toUpperCase(), 28, "#b6534b").setFontStyle("bold"),
+      text(46, "Get ready!", 17, "#274c5b"),
+    ]);
+    card.setScale(0.7).setAlpha(0);
+    this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 320, ease: "Back.out" });
     this.time.delayedCall(1100, () => {
-      this.banner("GO!", 0.25);
-      audio.sfx("go");
-      this.state = "running";
+      this.tweens.add({
+        targets: [card, dim],
+        alpha: 0,
+        duration: 250,
+        onComplete: () => {
+          card.destroy();
+          dim.destroy();
+          onDone();
+        },
+      });
     });
   }
 }
