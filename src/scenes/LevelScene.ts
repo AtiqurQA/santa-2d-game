@@ -1042,7 +1042,15 @@ export class LevelScene extends Phaser.Scene {
     const stompedFromAbove =
       (playerBody.blocked.down || playerBody.touching.down) && bossBody.touching.up;
 
-    if (stompedFromAbove && this.bossStompCooldown === 0) {
+    // Only allow stomps when the king is in an active attack phase, not while
+    // resting or dormant. This prevents three free hits before he ever moves.
+    const canStompNow =
+      this.bossStompCooldown === 0 &&
+      this.bossPhase !== "rest" &&
+      this.bossPhase !== "dormant" &&
+      !boss.defeated;
+
+    if (stompedFromAbove && canStompNow) {
       this.bossStompCooldown = 0.6;
       // Bounce back the way you came so you can run at him again. A forward bounce
       // used to drop the elf behind him, against the ice wall, out of reach.
