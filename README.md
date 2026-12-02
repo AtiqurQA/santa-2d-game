@@ -54,7 +54,7 @@ Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. The
 
 Create a production build with `npm run build`.
 
-Run the unit tests once with `npm test`, or use `npm run test:watch` while developing.
+Run the unit tests once with `npm test`, or use `npm run test:watch` while developing. The suite covers level generation, enemy movement, boss stomps, snowball trajectories, and run scoring.
 
 ## 1.5-Day Sprint Plan
 

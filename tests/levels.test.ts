@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GROUND_TOP } from "../src/config";
 import { LEVELS, buildLevel, findUnsafeEnemies, jumpReach, type LevelDef } from "../src/levels";
 
 const theme: LevelDef["theme"] = {
@@ -54,6 +55,22 @@ describe("buildLevel", () => {
     expect(level.snowmen).toContainEqual({ x: 300, left: 275, right: 325 });
     expect(level.toySoldiers).toContainEqual({ x: 600, left: 530, right: 670 });
     expect(level.gifts).toContainEqual({ x: 800, y: 120 });
+  });
+
+  it("places checkpoints with a safe respawn point", () => {
+    const level = buildLevel(testLevel({ chunks: [{ kind: "run", length: 400, checkpoint: true }] }));
+
+    expect(level.checkpoints).toEqual([{ x: 328, respawnX: 364 }]);
+  });
+
+  it("builds moving islands and locates the Snow King beyond the approach", () => {
+    const level = buildLevel(testLevel({ chunks: [{ kind: "island", width: 240, moving: true }], boss: true }));
+
+    expect(level.movingPlatforms).toEqual([
+      { x: 50, w: 140, top: GROUND_TOP - 140, bottom: GROUND_TOP - 60 },
+    ]);
+    expect(level.bossX).toBe(490);
+    expect(level.goalX).toBe(700);
   });
 });
 
