@@ -23,7 +23,7 @@ export const GIFT_KEYS = ["gift-0", "gift-1", "gift-2", "gift-3"];
 export const ENEMY_SNOWMAN_FRAMES = ["snowman-enemy-0", "snowman-enemy-1"];
 export const REINDEER_FRAMES = ["reindeer-0", "reindeer-1"];
 
-function drawEnemySnowman(g: Graphics, frame: number): void {
+function drawEnemySnowman(g: Graphics, frame: number, eyeColor: number = 0xff2e45): void {
   const b = frame; // upper body bobs down a pixel on the second frame
   // Stick arms, raised menacingly (frame 0) or swinging lower (frame 1)
   g.fillStyle(0x5a3d2c);
@@ -83,7 +83,9 @@ function drawEnemySnowman(g: Graphics, frame: number): void {
   g.fillRect(24, 18 + b, 1, 1);
   g.fillRect(21, 27 + b, 2, 2);
   g.fillRect(21, 33, 2, 2);
-  g.fillStyle(0xff2e45);
+  // Eye colour: red by default, swapped to bright yellow by rebakeEnemyEyes() when
+  // the user has a colourblind preset on (a11y #7).
+  g.fillStyle(eyeColor);
   g.fillRect(18, 11 + b, 3, 2);
   g.fillRect(24, 11 + b, 3, 2);
   g.fillStyle(0xffd1d6);
@@ -336,6 +338,13 @@ export function createTextures(scene: Phaser.Scene): void {
       [10, 16, 22],
       [21, 27, 32],
     ];
+    // Pass 1: dark navy outline so the spike doesn't disappear against snow (a11y #4).
+    spikes.forEach(([left, tip, right], i) => {
+      const top = i === 1 ? 0 : 5;
+      g.fillStyle(0x1b2433);
+      g.fillTriangle(Math.max(0, left - 1), 24, tip, Math.max(0, top - 1), Math.min(32, right + 1), 24);
+    });
+    // Pass 2: ice-blue body + bright highlight.
     spikes.forEach(([left, tip, right], i) => {
       const top = i === 1 ? 0 : 5;
       g.fillStyle(0x7cc2e4);
@@ -632,4 +641,19 @@ export function createTextures(scene: Phaser.Scene): void {
       }
     }
   });
+}
+
+/**
+ * Re-bake the enemy snowman frames with the given eye colour. Call this on every
+ * scene start after reading the current colourblind setting — `createTextures`
+ * is a no-op on subsequent calls, so we need an explicit path to refresh these
+ * CVD-aware sprites. The old texture is destroyed first so active sprites pick
+ * up the new bytes on their next frame. (a11y #7)
+ */
+export function rebakeEnemyEyes(scene: Phaser.Scene, eyeColor: number): void {
+  for (let frame = 0; frame < ENEMY_SNOWMAN_FRAMES.length; frame += 1) {
+    const key = ENEMY_SNOWMAN_FRAMES[frame];
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    bake(scene, key, 44, 60, (g) => drawEnemySnowman(g, frame, eyeColor));
+  }
 }

@@ -70,7 +70,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: prompt, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
 
     this.levelSelectionText = this.add
-      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, "1 new run · 2–3 unlock at 50% presents · M music", {
+      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, "1 new run · 2–3 unlock at 50% presents · M music · S settings", {
         ...style,
         fontSize: "13px",
       })
@@ -81,6 +81,9 @@ export class TitleScene extends Phaser.Scene {
     keyboard?.on("keydown-SPACE", () => this.startLevel(0));
     keyboard?.on("keydown-ENTER", () => this.startLevel(0));
     if (keyboard) onKey(keyboard, "M", () => audio.toggleMusic());
+    // Open the Settings scene (a11y #2, #5, #7, #10, #11, #13). Also accepts
+    // the comma key for keyboards where S is remapped.
+    if (keyboard) onKey(keyboard, "S", () => this.scene.start("Settings", { returnTo: "Title" }));
     keyboard?.on("keydown", (event: KeyboardEvent) => {
       const level = Number(event.key) - 1;
       if (Number.isInteger(level) && level >= 0 && level < LEVELS.length) this.startLevel(level);

@@ -24,8 +24,9 @@ import { SnowmanThrower } from "../entities/SnowmanThrower";
 import { ToySoldier } from "../entities/ToySoldier";
 import { onKey } from "../input";
 import { starsFor } from "../progress";
+import { announce, enemyEyeTint, getSettings, matchesBinding, updateSettings } from "../settings";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
-import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
+import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures, rebakeEnemyEyes } from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
 type BossPhase =
@@ -145,10 +146,14 @@ export class LevelScene extends Phaser.Scene {
   private jumpBuffer = 0;
   private rising = false;
   private wasGrounded = true;
+  /** Current steering input, used to vary the dust trail's density. */
+  private steeringMode: "boost" | "brake" | "normal" = "normal";
   private invulnerability = 0;
   private freezeTime = 0;
   private lifeLossPending = false;
   private enemyHitsText!: Phaser.GameObjects.Text;
+  private captionText!: Phaser.GameObjects.Text;
+  private tutorialHint?: Phaser.GameObjects.Text;
 
   constructor() {
     super("Level");
@@ -203,6 +208,10 @@ export class LevelScene extends Phaser.Scene {
     this.time.paused = false;
     this.physics.resume();
     createTextures(this);
+    // Apply colourblind preset (a11y #7): swap enemy eye colour if the user has
+    // one of the CVD modes on. No-op when the setting is "off".
+    const eyeTint = enemyEyeTint();
+    if (eyeTint !== null) rebakeEnemyEyes(this, eyeTint);
     this.createAnimations();
     this.backdrop = createBackdrop(this, this.def.theme);
     this.createWorld();
@@ -305,6 +314,10 @@ export class LevelScene extends Phaser.Scene {
 
     const left = isDown(this.keys.left);
     const right = isDown(this.keys.right);
+    this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
+
+    // Apply the user's game-speed setting (a11y #2, WCAG 2.2.1).
+    const speedMultiplier = getSettings().speed;
 
     if (this.inBossFight()) {
       // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
@@ -313,21 +326,32 @@ export class LevelScene extends Phaser.Scene {
         left === right
           ? 0
           : right
-            ? this.def.runSpeed * BOOST
-            : this.def.runSpeed * BOSS_BACKWARDS;
+            ? this.def.runSpeed * BOOST * speedMultiplier
+            : this.def.runSpeed * BOSS_BACKWARDS * speedMultiplier;
       const blend = 1 - Math.exp(-ACCELERATION * dt);
       body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
     } else {
       // Constant run: ease toward the level's speed, faster or slower if steering.
-      const backwards = BRAKE;
-      const multiplier = left === right ? 1 : right ? BOOST : backwards;
-      const target = this.def.runSpeed * multiplier;
+      const multiplier = left === right ? 1 : right ? BOOST : BRAKE;
+      const target = this.def.runSpeed * multiplier * speedMultiplier;
       const blend = 1 - Math.exp(-ACCELERATION * dt);
       body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
     }
 
     this.coyote = grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
+
+    // Auto-jump assist (a11y #13): if enabled and the elf is approaching a gap or
+    // a spike within ~0.6 s of travel, queue a jump automatically.
+    if (getSettings().autoJump && grounded && this.jumpBuffer <= 0 && this.state === "running") {
+      const elfX = this.elf.sprite.x;
+      const vx = Math.max(body.velocity.x, this.def.runSpeed * 0.5);
+      const lookahead = Math.max(120, vx * 0.55);
+      const probeX = elfX + lookahead;
+      const groundAtProbe = this.layout.ground.some((g) => probeX >= g.x && probeX <= g.x + g.w);
+      const spikeAhead = this.layout.spikes.some((sx) => sx > elfX + 20 && sx < probeX);
+      if (!groundAtProbe || spikeAhead) this.pressJump();
+    }
 
     if (this.jumpBuffer > 0 && this.coyote > 0) {
       body.setVelocityY(-JUMP_SPEED);
@@ -438,12 +462,13 @@ export class LevelScene extends Phaser.Scene {
     return this.add
       .container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10, [
         this.add.rectangle(0, 10, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.5),
-        this.add.rectangle(0, 0, 400, 210, 0xfff5d9).setStrokeStyle(5, 0x31566a),
-        text(-60, "PAUSED", 34, "#31566a").setFontStyle("bold"),
-        text(-8, "P / Esc   resume", 16, "#274c5b"),
-        text(20, "M   music on/off", 16, "#274c5b"),
-        text(48, "Q   quit to title", 16, "#274c5b"),
-        text(84, "Tap ▶ to resume", 13, "#6a8592"),
+        this.add.rectangle(0, 0, 420, 240, 0xfff5d9).setStrokeStyle(5, 0x31566a),
+        text(-74, "PAUSED", 34, "#31566a").setFontStyle("bold"),
+        text(-22, "P / Esc   resume", 16, "#274c5b"),
+        text(6, "M   music on/off", 16, "#274c5b"),
+        text(34, "S   settings / accessibility", 16, "#274c5b"),
+        text(62, "Q   quit to title", 16, "#274c5b"),
+        text(98, "Tap ▶ to resume", 13, "#6a8592"),
       ])
       .setScrollFactor(0)
       .setDepth(50);
@@ -460,6 +485,8 @@ export class LevelScene extends Phaser.Scene {
     this.tweens.add({ targets: this.giftText, scale: { from: 1.35, to: 1 }, duration: 200, ease: "Back.out" });
     this.sparkle.explode(10, gift.x, gift.y);
     audio.sfx("gift");
+    this.showCaption("[gift]");
+    announce(`Gift collected — ${this.gifts} of ${this.layout.gifts.length}.`);
     this.tweens.killTweensOf(gift);
     this.tweens.add({
       targets: gift,
@@ -482,10 +509,13 @@ export class LevelScene extends Phaser.Scene {
     this.registry.set(ENEMY_HITS_KEY, this.enemyHits);
     this.enemyHitsText.setText(`HITS ${this.enemyHits}/3`);
     if (!frozenByEnemy) audio.sfx("hurt");
+    this.showCaption("[hurt]");
+    announce(`Life lost. ${Math.max(0, this.lives - 1)} lives remaining.`);
     this.cameras.main.stopFollow();
-    this.cameras.main.shake(220, 0.008);
+    const reduceMotion = getSettings().reducedMotion;
+    if (!reduceMotion) this.cameras.main.shake(220, 0.008); // a11y #5
     this.trail.emitting = false;
-    this.elf.sprite.setAlpha(1).setTint(0xff8080).setTexture("elf-jump");
+    this.elf.sprite.setAlpha(1).setTint(reduceMotion ? 0xffffff : 0xff8080).setTexture("elf-jump");
     this.elf.sprite.anims.stop();
 
     if (hitSpikes) {
@@ -541,7 +571,11 @@ export class LevelScene extends Phaser.Scene {
     const next = lastLevel
       ? () => this.scene.start("Ending")
       : () => this.scene.start("Level", { level: this.levelIndex + 1, transitioned: true });
-    this.showPanel("Level complete!", starsFor(this.gifts, total), lines, lastLevel ? "SPACE  continue" : "SPACE  next level", () =>
+    // Title shows the specific level that was just completed so progress is
+    // unambiguous (previously just "Level complete!" which was confusing
+    // mid-run on levels 2 and 3).
+    const panelTitle = `Level ${this.levelIndex + 1} complete!`;
+    this.showPanel(panelTitle, starsFor(this.gifts, total), lines, lastLevel ? "SPACE  continue" : "SPACE  next level", () =>
       this.fadeTo(next),
     );
   }
@@ -811,6 +845,8 @@ export class LevelScene extends Phaser.Scene {
     this.rising = false;
     body.setVelocity(0, 0);
     audio.sfx("hurt");
+    this.showCaption("[hit]");
+    announce(`Enemy hit — ${this.enemyHits} of 3.`);
 
     if (this.enemyHits >= 3) this.lifeLossPending = true;
   }
@@ -1183,20 +1219,39 @@ export class LevelScene extends Phaser.Scene {
     };
 
     // Jump is event-driven so even a very quick tap (down and up within one frame) counts.
+    // Space/W/Up/Enter are HARDCODED jump alternates so the game stays playable even
+    // when a user has remapped their primary jump key to something unusual (a11y #11).
     for (const key of ["SPACE", "UP", "W", "ENTER"]) onKey(keyboard, key, () => this.pressJump());
-    onKey(keyboard, "M", () => this.toggleMusic());
-    onKey(keyboard, "P", () => this.setPaused(!this.paused));
+    // Esc is context-aware (pause while running, exit after a run ends) — kept hardcoded.
     onKey(keyboard, "ESC", () => {
       if (this.panelAction || this.state === "dead") this.scene.start("Title");
       else this.setPaused(!this.paused);
     });
-    onKey(keyboard, "Q", () => {
-      if (this.paused) this.scene.start("Title");
-    });
-    onKey(keyboard, "R", () => {
-      // Restarting is free, so only allow it mid-run (not to skip a game over).
-      if (this.state === "running" && !this.paused) {
-        this.scene.restart({ level: this.levelIndex, checkpointX: this.checkpointX });
+
+    // All remappable actions go through settings bindings (a11y #8 Shift+R default,
+    // #11 remappable). Phaser can re-dispatch events in a frame, so we dedupe by
+    // event identity — same pattern as the once() helper in src/input.ts.
+    const handledKey = new WeakSet<KeyboardEvent>();
+    keyboard.on("keydown", (event: KeyboardEvent) => {
+      if (handledKey.has(event)) return;
+      handledKey.add(event);
+      const keys = getSettings().keys;
+      if (matchesBinding(event, keys.jump)) this.pressJump();
+      else if (matchesBinding(event, keys.pause)) this.setPaused(!this.paused);
+      else if (matchesBinding(event, keys.music)) this.toggleMusic();
+      else if (matchesBinding(event, keys.quit)) {
+        if (this.paused) this.scene.start("Title");
+      } else if (matchesBinding(event, keys.restart)) {
+        if (this.state === "running" && !this.paused) {
+          this.scene.restart({ level: this.levelIndex, checkpointX: this.checkpointX });
+        }
+      } else if (event.code === "KeyS" && this.paused) {
+        // Open Settings from the pause overlay (a11y #2). Returns to the
+        // current level + checkpoint so progress isn't lost.
+        this.scene.start("Settings", {
+          returnTo: "Level",
+          returnData: { level: this.levelIndex, checkpointX: this.checkpointX, transitioned: false },
+        });
       }
     });
 
@@ -1216,6 +1271,49 @@ export class LevelScene extends Phaser.Scene {
     if (this.paused) return;
     if (this.panelAction) this.runPanelAction();
     else if (this.state === "running") this.jumpBuffer = JUMP_BUFFER;
+    // First successful jump dismisses the tutorial hint and marks it seen so it
+    // never appears again for this user (a11y #12).
+    this.dismissTutorialHint();
+  }
+
+  private showTutorialHintIfNeeded(): void {
+    if (getSettings().tutorialSeen) return;
+    if (this.levelIndex !== 0) return;
+    this.tutorialHint = this.add
+      .text(VIEW_WIDTH / 2, 180, "TAP, CLICK OR PRESS SPACE TO JUMP", {
+        fontFamily: "monospace",
+        fontSize: "18px",
+        color: "#fff8dc",
+        stroke: "#b6534b",
+        strokeThickness: 6,
+        backgroundColor: "#00000088",
+        padding: { x: 14, y: 8 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(55)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: this.tutorialHint,
+      alpha: { from: 0, to: 1 },
+      duration: 300,
+      yoyo: false,
+    });
+    // Auto-fade after 6 s even if the player never jumps (e.g. died to a pit instead).
+    this.time.delayedCall(6000, () => this.dismissTutorialHint());
+  }
+
+  private dismissTutorialHint(): void {
+    if (!this.tutorialHint) return;
+    const hint = this.tutorialHint;
+    this.tutorialHint = undefined;
+    updateSettings({ tutorialSeen: true });
+    this.tweens.add({
+      targets: hint,
+      alpha: 0,
+      duration: 300,
+      onComplete: () => hint.destroy(),
+    });
   }
 
   private toggleMusic(): void {
@@ -1308,24 +1406,59 @@ export class LevelScene extends Phaser.Scene {
       );
     }
 
-    const button = (x: number, label: string, onTap: () => void) =>
-      hud(
-        this.add
-          .text(x, 28, label, {
-            ...HUD_STYLE,
-            fontSize: "14px",
-            backgroundColor: "#31566a",
-            padding: { x: 8, y: 4 },
-          })
-          .setOrigin(1, 0.5)
-          .setInteractive({ useHandCursor: true })
-          .on("pointerdown", onTap),
+    const button = (x: number, label: string, onTap: () => void) => {
+      const btn = this.add
+        .text(x, 28, label, {
+          ...HUD_STYLE,
+          fontSize: "14px",
+          backgroundColor: "#31566a",
+          padding: { x: 8, y: 4 },
+        })
+        .setOrigin(1, 0.5);
+      // Expand the hit area to ≥ 44×44 CSS px without growing the visible chrome,
+      // meeting WCAG 2.5.5 target size (a11y #9).
+      const padX = Math.max(0, (44 - btn.width) / 2);
+      const padY = Math.max(0, (44 - btn.height) / 2);
+      btn.setInteractive(
+        new Phaser.Geom.Rectangle(-padX, -padY, btn.width + padX * 2, btn.height + padY * 2),
+        Phaser.Geom.Rectangle.Contains,
       );
+      btn.input!.cursor = "pointer";
+      btn.on("pointerdown", onTap);
+      return hud(btn);
+    };
     this.pauseButton = button(VIEW_WIDTH - 16, "II", () => this.setPaused(!this.paused));
     this.musicText = button(VIEW_WIDTH - 60, this.musicLabel(audio.isMusicOn), () => this.toggleMusic());
     // Keep HUD buttons above the pause overlay so they stay tappable.
     this.pauseButton.setDepth(60);
     this.musicText.setDepth(60);
+
+    // SFX captions overlay — hidden by default; appears briefly when a sound fires
+    // and the "audio captions" setting is on (a11y #10).
+    this.captionText = hud(
+      this.add
+        .text(VIEW_WIDTH - 24, VIEW_HEIGHT - 22, "", {
+          ...HUD_STYLE,
+          fontSize: "14px",
+          color: "#ffd34f",
+        })
+        .setOrigin(1, 1)
+        .setAlpha(0),
+    );
+    this.captionText.setDepth(60);
+  }
+
+  private showCaption(text: string): void {
+    if (!getSettings().audioCaptions) return;
+    if (!this.captionText) return;
+    this.tweens.killTweensOf(this.captionText);
+    this.captionText.setText(text).setAlpha(1);
+    this.tweens.add({
+      targets: this.captionText,
+      alpha: { from: 1, to: 0 },
+      duration: 1100,
+      ease: "Cubic.out",
+    });
   }
 
   private banner(message: string, holdSeconds: number): void {
@@ -1358,6 +1491,7 @@ export class LevelScene extends Phaser.Scene {
         this.banner("GO!", 0.25);
         audio.sfx("go");
         this.state = "running";
+        this.showTutorialHintIfNeeded();
       });
     };
     if (this.transitioned) this.showTransitionCard(start);
