@@ -1205,7 +1205,7 @@ export class LevelScene extends Phaser.Scene {
     }
     this.enemyHitsText = hud(
       this.add
-        .text(bumpsX, 60, `BUMPS ${this.snowmanHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
+        .text(bumpsX, 60, `HITS ${this.enemyHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
         .setOrigin(0, 0.5),
     );
 
