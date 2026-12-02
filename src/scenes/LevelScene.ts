@@ -20,11 +20,11 @@ import { Checkpoint } from "../entities/Checkpoint";
 import { Elf } from "../entities/Elf";
 import { Snowball } from "../entities/Snowball";
 import { SnowmanBoss } from "../entities/SnowmanBoss";
-import { Snowman } from "../entities/Snowman";
 import { SnowmanThrower } from "../entities/SnowmanThrower";
 import { onKey } from "../input";
+import { starsFor } from "../progress";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
-import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
+import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
 
 type State = "intro" | "running" | "dead" | "finished";
 type BossPhase =
@@ -79,7 +79,7 @@ export class LevelScene extends Phaser.Scene {
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
   private elf!: Elf;
-  private snowmen: Snowman[] = [];
+  private snowmen!: Phaser.Physics.Arcade.Group;
   private throwers: SnowmanThrower[] = [];
   private checkpoints: Checkpoint[] = [];
   private snowballs!: Phaser.Physics.Arcade.Group;
@@ -177,6 +177,10 @@ export class LevelScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Phaser keeps the clock and physics paused across restarts, so leaving a paused
+    // game (Q / Esc) would otherwise freeze the next run before "GO!".
+    this.time.paused = false;
+    this.physics.resume();
     createTextures(this);
     this.createAnimations();
     this.backdrop = createBackdrop(this, this.def.theme);
@@ -299,7 +303,19 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private updateSnowmen(): void {
-    this.snowmen.forEach((snowman) => snowman.updatePatrol(this.player.x));
+    for (const child of this.snowmen.getChildren()) {
+      const snowman = child as Phaser.Physics.Arcade.Sprite;
+      const body = snowman.body as Phaser.Physics.Arcade.Body;
+      const previousDirection = snowman.getData("direction") as number;
+      let direction = previousDirection;
+
+      if (body.blocked.left || snowman.x <= (snowman.getData("left") as number)) direction = 1;
+      else if (body.blocked.right || snowman.x >= (snowman.getData("right") as number)) direction = -1;
+
+      snowman.setData("direction", direction);
+      snowman.setVelocityX(direction * 55);
+      snowman.setFlipX(direction < 0);
+    }
   }
 
   private onLand(): void {
@@ -446,57 +462,27 @@ export class LevelScene extends Phaser.Scene {
     this.time.delayedCall(250, () => {
       (this.player.body as Phaser.Physics.Arcade.Body).setVelocityY(-420);
     });
-    this.time.delayedCall(900, () => this.showResults(results));
+    this.time.delayedCall(900, () => this.showResults());
   }
 
-  private showResults(results: number[]): void {
+  private showResults(): void {
     const total = this.layout.gifts.length;
-    const ratio = this.gifts / total;
-    const stars = ratio >= 1 ? 3 : ratio >= 0.75 ? 2 : ratio >= 0.4 ? 1 : 0;
     const lines = [`Gifts collected: ${this.gifts} / ${total}`];
-
-    if (this.levelIndex < LEVELS.length - 1) {
-      const required = Math.ceil(total * PRESENTS_REQUIRED_RATIO);
-      if (this.gifts < required) {
-        this.showPanel(
-          "Not enough presents",
-          stars,
-          [...lines, `Collect ${required} to unlock the next stage.`],
-          "SPACE  replay this level",
-          () =>
-            this.fadeTo(() =>
-              this.scene.restart({ level: this.levelIndex, checkpointX: 140 }),
-            ),
-        );
-        return;
-      }
-      this.showPanel("Level complete!", stars, lines, "SPACE  next level", () =>
-        this.fadeTo(() => this.scene.start("Level", { level: this.levelIndex + 1 })),
-      );
-      return;
-    }
-
-    const available = LEVELS.reduce((sum, level) => sum + buildLevel(level).gifts.length, 0);
-    const collected = LEVELS.reduce((sum, _level, index) => sum + (results[index] ?? 0), 0);
-    lines.push(`All levels: ${collected} / ${available} gifts`);
-    this.showPanel("Christmas is saved!", stars, lines, "SPACE  play again", () => this.restartRun());
-  }
-
-  private showGameOver(): void {
-    const results = (this.registry.get(RESULTS_KEY) as number[] | undefined) ?? [];
-    const collected = results.reduce((sum, value) => sum + (value ?? 0), 0);
-    this.showPanel(
-      "Game over",
-      null,
-      [`You reached level ${this.levelIndex + 1}: ${this.def.name}`, `Gifts delivered: ${collected}`],
-      "SPACE  try again from level 1",
-      () => this.restartRun(),
+    const lastLevel = this.levelIndex === LEVELS.length - 1;
+    const next = lastLevel
+      ? () => this.scene.start("Ending")
+      : () => this.scene.start("Level", { level: this.levelIndex + 1 });
+    this.showPanel("Level complete!", starsFor(this.gifts, total), lines, lastLevel ? "SPACE  continue" : "SPACE  next level", () =>
+      this.fadeTo(next),
     );
   }
 
-  private restartRun(): void {
-    startRun(this.registry);
-    this.fadeTo(() => this.scene.start("Level", { level: 0 }));
+  /** Out of lives: show the run summary (stars so far and score). */
+  private showGameOver(): void {
+    this.banner("Game over", 1);
+    this.time.delayedCall(1400, () =>
+      this.fadeTo(() => this.scene.start("Results", { completed: false, reached: this.levelIndex })),
+    );
   }
 
   private showPanel(title: string, stars: number | null, lines: string[], prompt: string, action: () => void): void {
@@ -537,6 +523,14 @@ export class LevelScene extends Phaser.Scene {
   // ------------------------------------------------------------------- setup
 
   private createAnimations(): void {
+    if (!this.anims.exists("snowman-enemy-walk")) {
+      this.anims.create({
+        key: "snowman-enemy-walk",
+        frames: ENEMY_SNOWMAN_FRAMES.map((key) => ({ key })),
+        frameRate: 4,
+        repeat: -1,
+      });
+    }
     if (this.anims.exists("elf-run")) return;
     this.anims.create({
       key: "elf-run",
@@ -606,12 +600,32 @@ export class LevelScene extends Phaser.Scene {
         .setDepth(6);
     }
 
-    this.snowmen = [];
+    this.snowmen = this.physics.add.group();
     for (const spawn of layout.snowmen) {
-      const snowman = new Snowman(this, spawn);
-      this.snowmen.push(snowman);
-      this.physics.add.collider(snowman, this.solids);
+      const snowman = this.snowmen.create(spawn.x, GROUND_TOP - 28, ENEMY_SNOWMAN_FRAMES[0]) as Phaser.Physics.Arcade.Sprite;
+      snowman.setSize(26, 44).setOffset(9, 14);
+      snowman.play("snowman-enemy-walk");
+      // A frosty shimmer marks enemies apart from the decoration snowmen.
+      this.add
+        .particles(0, 0, "dust", {
+          follow: snowman,
+          followOffset: { x: 0, y: -6 },
+          emitZone: { type: "random", source: new Phaser.Geom.Circle(0, 0, 22), quantity: 1 },
+          speedY: { min: -30, max: -10 },
+          lifespan: 600,
+          scale: { start: 0.7, end: 0 },
+          alpha: { start: 0.9, end: 0 },
+          tint: 0x9fdcff,
+          frequency: 110,
+        })
+        .setDepth(4);
+      snowman.setCollideWorldBounds(true).setDepth(5);
+      snowman.setData("left", spawn.left);
+      snowman.setData("right", spawn.right);
+      snowman.setData("direction", 1);
+      snowman.setVelocityX(55);
     }
+    this.physics.add.collider(this.snowmen, this.solids);
 
     this.throwers = layout.throwers.map(
       ({ x }) =>
@@ -666,7 +680,7 @@ export class LevelScene extends Phaser.Scene {
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
     this.physics.add.overlap(this.player, this.spikes, () => this.die(true));
-    this.snowmen.forEach((snowman) =>
+    this.snowmen.getChildren().forEach((snowman) =>
       this.physics.add.overlap(this.player, snowman, () => this.takeEnemyHit()),
     );
     this.throwers.forEach((thrower) =>

@@ -20,6 +20,124 @@ const ELF_POSES: Record<string, ElfPose> = {
 
 export const ELF_RUN_FRAMES = ["elf-run-0", "elf-run-1", "elf-run-2", "elf-run-3"];
 export const GIFT_KEYS = ["gift-0", "gift-1", "gift-2", "gift-3"];
+export const ENEMY_SNOWMAN_FRAMES = ["snowman-enemy-0", "snowman-enemy-1"];
+export const REINDEER_FRAMES = ["reindeer-0", "reindeer-1"];
+
+function drawEnemySnowman(g: Graphics, frame: number): void {
+  const b = frame; // upper body bobs down a pixel on the second frame
+  // Stick arms, raised menacingly (frame 0) or swinging lower (frame 1)
+  g.fillStyle(0x5a3d2c);
+  const arms =
+    frame === 0
+      ? [
+          [9, 21],
+          [6, 18],
+          [3, 15],
+          [31, 21],
+          [34, 18],
+          [37, 15],
+        ]
+      : [
+          [8, 24],
+          [4, 22],
+          [1, 20],
+          [31, 24],
+          [35, 22],
+          [39, 20],
+        ];
+  for (const [x, y] of arms) g.fillRect(x, y, 4, 2);
+  if (frame === 0) {
+    g.fillRect(2, 11, 2, 5);
+    g.fillRect(40, 11, 2, 5);
+  }
+  // Icy blue body
+  g.fillStyle(0x7fb6df);
+  g.fillCircle(22, 46, 14);
+  g.fillCircle(22, 27 + b, 10);
+  g.fillCircle(22, 14 + b, 7);
+  g.fillStyle(0xc4e4f8);
+  g.fillCircle(20, 44, 11);
+  g.fillCircle(20, 25 + b, 7);
+  g.fillCircle(21, 13 + b, 5);
+  // Dark purple scarf
+  g.fillStyle(0x4b2373);
+  g.fillRect(14, 19 + b, 16, 4);
+  g.fillRect(15, 21 + b, 4, 9);
+  // Jagged ice crown
+  g.fillStyle(0x2f6fb8);
+  g.fillRect(15, 6 + b, 14, 3);
+  g.fillTriangle(15, 7 + b, 17, 0 + b, 20, 7 + b);
+  g.fillTriangle(19, 7 + b, 22, 0 + b, 25, 7 + b);
+  g.fillTriangle(24, 7 + b, 27, 1 + b, 29, 7 + b);
+  g.fillStyle(0xbfe8ff);
+  g.fillRect(17, 3 + b, 1, 3);
+  g.fillRect(22, 3 + b, 1, 3);
+  // Angry brows, glowing red eyes, frown
+  g.fillStyle(0x1b2433);
+  g.fillRect(17, 9 + b, 2, 1);
+  g.fillRect(19, 10 + b, 2, 1);
+  g.fillRect(24, 10 + b, 2, 1);
+  g.fillRect(26, 9 + b, 2, 1);
+  g.fillRect(19, 18 + b, 1, 1);
+  g.fillRect(20, 17 + b, 4, 1);
+  g.fillRect(24, 18 + b, 1, 1);
+  g.fillRect(21, 27 + b, 2, 2);
+  g.fillRect(21, 33, 2, 2);
+  g.fillStyle(0xff2e45);
+  g.fillRect(18, 11 + b, 3, 2);
+  g.fillRect(24, 11 + b, 3, 2);
+  g.fillStyle(0xffd1d6);
+  g.fillRect(19, 11 + b, 1, 1);
+  g.fillRect(25, 11 + b, 1, 1);
+  // Icicle nose
+  g.fillStyle(0xe6f7ff);
+  g.fillTriangle(25, 13 + b, 32, 15 + b, 25, 16 + b);
+}
+
+function drawReindeer(g: Graphics, frame: number): void {
+  // Antlers
+  g.fillStyle(0xd9b98a);
+  g.fillRect(30, 0, 1, 7);
+  g.fillRect(27, 2, 3, 1);
+  g.fillRect(34, 0, 1, 7);
+  g.fillRect(35, 2, 3, 1);
+  // Body, neck and head
+  g.fillStyle(0x8b5a3c);
+  g.fillRect(8, 13, 22, 10);
+  g.fillRect(27, 7, 5, 9);
+  g.fillRect(29, 6, 9, 6);
+  g.fillStyle(0xb07a52);
+  g.fillRect(10, 20, 18, 3);
+  g.fillRect(36, 8, 3, 3);
+  g.fillStyle(0x2a1d17);
+  g.fillRect(39, 8, 1, 2);
+  g.fillRect(32, 7, 1, 1);
+  // Tail
+  g.fillStyle(0xf4fbff);
+  g.fillRect(5, 13, 3, 3);
+  // Red harness with a gold bell
+  g.fillStyle(0xc8283c);
+  g.fillRect(24, 13, 2, 10);
+  g.fillStyle(0xffd34f);
+  g.fillRect(24, 22, 3, 2);
+  // Legs: stretched out mid-gallop, or tucked
+  g.fillStyle(0x6b4430);
+  const legs =
+    frame === 0
+      ? [
+          [8, 23, 7],
+          [11, 23, 6],
+          [26, 23, 7],
+          [29, 23, 6],
+        ]
+      : [
+          [11, 23, 4],
+          [14, 23, 4],
+          [23, 23, 4],
+          [26, 23, 4],
+        ];
+  for (const [x, y, h] of legs) g.fillRect(x, y, 2, h);
+}
 
 function bake(scene: Phaser.Scene, key: string, width: number, height: number, draw: (g: Graphics) => void): void {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -338,6 +456,12 @@ export function createTextures(scene: Phaser.Scene): void {
     g.fillRect(17, 0, 10, 6);
     g.fillRect(21, 27, 2, 2);
     g.fillRect(21, 33, 2, 2);
+    // Friendly smile and rosy cheeks, so decoration snowmen read as harmless.
+    g.fillRect(17, 15, 1, 1);
+    g.fillRect(18, 16, 5, 1);
+    g.fillRect(23, 15, 1, 1);
+    g.fillStyle(0xf4a3a8);
+    g.fillRect(16, 12, 2, 2);
   });
 
   bake(scene, "snowman-boss", 80, 110, (g) => {
@@ -410,6 +534,11 @@ export function createTextures(scene: Phaser.Scene): void {
     g.fillRect(17, 12, 4, 7);
     g.fillRect(15, 14, 8, 3);
   });
+  // Enemy snowman: icy blue body, ice crown, red eyes, angry brows and raised stick
+  // arms, so it never looks like the friendly white decoration snowmen.
+  ENEMY_SNOWMAN_FRAMES.forEach((key, frame) => bake(scene, key, 44, 60, (g) => drawEnemySnowman(g, frame)));
+
+  REINDEER_FRAMES.forEach((key, frame) => bake(scene, key, 40, 32, (g) => drawReindeer(g, frame)));
 
   bake(scene, "candy", 24, 72, (g) => {
     g.fillStyle(0xfff7f2);

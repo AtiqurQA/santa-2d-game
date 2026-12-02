@@ -13,10 +13,14 @@ export function onKey(
   key: string,
   action: (event: KeyboardEvent) => void,
 ): void {
+  keyboard.on(`keydown-${key}`, once(action));
+}
+
+function once(action: (event: KeyboardEvent) => void): (event: KeyboardEvent) => void {
   const handled = new WeakSet<KeyboardEvent>();
-  keyboard.on(`keydown-${key}`, (event: KeyboardEvent) => {
+  return (event) => {
     if (handled.has(event)) return;
     handled.add(event);
     action(event);
-  });
+  };
 }
