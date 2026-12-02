@@ -759,17 +759,51 @@ export class LevelScene extends Phaser.Scene {
     const hud = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(object: T) =>
       object.setScrollFactor(0).setDepth(20);
 
-    hud(this.add.image(30, 28, "gift-0").setScale(1.2));
-    this.giftText = hud(this.add.text(50, 28, `0 / ${this.layout.gifts.length}`, HUD_STYLE).setOrigin(0, 0.5));
+    // HUD pill layout — matches Figma page 02 spec:
+    //   display: inline-flex; padding: 10 20 10 16; align-items: center; gap: 16
+    // Pill backgrounds improve contrast on L2 peach / L3 dark sky.
+    const PILL_X = 10;
+    const PAD_L = 16;
+    const PAD_R = 20;
+    const GAP = 16;
+    const GIFT_ICON_W = 22 * 1.2; // image at scale 1.2
+    const HEART_W = 15;
+    const HEART_GAP = 4; // tighter internal gap between hearts; 16 only between groups
+
+    const pill = (x: number, y: number, w: number, h: number) =>
+      this.add
+        .graphics()
+        .setScrollFactor(0)
+        .setDepth(19)
+        .fillStyle(0x000000, 0.45)
+        .fillRoundedRect(x, y, w, h, 14);
+
+    // --- Gift pill: [ icon ] 16 [ text ]
+    const giftIconX = PILL_X + PAD_L + GIFT_ICON_W / 2; // centre of icon (Phaser default origin 0.5)
+    const giftTextX = PILL_X + PAD_L + GIFT_ICON_W + GAP; // text left edge (origin 0, 0.5)
+    const giftPillW = PAD_L + GIFT_ICON_W + GAP + 56 + PAD_R; // reserves ~56 px for "40 / 41"
+    pill(PILL_X, 12, giftPillW, 30); // y: 12–42
+
+    hud(this.add.image(giftIconX, 28, "gift-0").setScale(1.2));
+    this.giftText = hud(
+      this.add.text(giftTextX, 28, `0 / ${this.layout.gifts.length}`, HUD_STYLE).setOrigin(0, 0.5),
+    );
+
+    // --- Lives pill: [ ❤ 4 ❤ 4 ❤ ] 16 [ BUMPS N/3 ]
+    const heartsGroupW = START_LIVES * HEART_W + (START_LIVES - 1) * HEART_GAP;
+    const heart0X = PILL_X + PAD_L + HEART_W / 2;
+    const bumpsX = PILL_X + PAD_L + heartsGroupW + GAP;
+    const livesPillW = PAD_L + heartsGroupW + GAP + 65 + PAD_R; // reserves ~65 px for "BUMPS N/3"
+    pill(PILL_X, 46, livesPillW, 28); // y: 46–74, 4 px gap from gift pill above
 
     for (let index = 0; index < START_LIVES; index += 1) {
-      const heart = hud(this.add.image(30 + index * 22, 56, "heart"));
+      const heart = hud(this.add.image(heart0X + index * (HEART_W + HEART_GAP), 60, "heart"));
       if (index >= this.lives) heart.setTint(0x31566a).setAlpha(0.6);
       this.hearts.push(heart);
     }
     this.snowmanHitsText = hud(
       this.add
-        .text(102, 56, `BUMPS ${this.snowmanHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
+        .text(bumpsX, 60, `BUMPS ${this.snowmanHits}/3`, { ...HUD_STYLE, fontSize: "13px" })
         .setOrigin(0, 0.5),
     );
 
