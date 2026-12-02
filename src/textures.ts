@@ -94,6 +94,50 @@ function drawEnemySnowman(g: Graphics, frame: number): void {
   g.fillTriangle(25, 13 + b, 32, 15 + b, 25, 16 + b);
 }
 
+function drawToySoldier(g: Graphics): void {
+  // Boots and blue trousers.
+  g.fillStyle(0x302a31);
+  g.fillRect(10, 52, 13, 7);
+  g.fillRect(28, 52, 13, 7);
+  g.fillStyle(0x315a9a);
+  g.fillRect(13, 41, 10, 13);
+  g.fillRect(28, 41, 10, 13);
+  // Red uniform, gold buttons and shoulder trim.
+  g.fillStyle(0x9e1d2f);
+  g.fillRect(10, 24, 31, 21);
+  g.fillStyle(0xd6334a);
+  g.fillRect(13, 22, 25, 19);
+  g.fillStyle(0xffd34f);
+  g.fillRect(13, 24, 4, 5);
+  g.fillRect(34, 24, 4, 5);
+  g.fillRect(24, 27, 3, 3);
+  g.fillRect(24, 34, 3, 3);
+  g.fillRect(24, 41, 3, 3);
+  // Face and tall ceremonial hat.
+  g.fillStyle(0xf2b27d);
+  g.fillRect(18, 10, 18, 14);
+  g.fillRect(34, 15, 5, 4);
+  g.fillStyle(0x302a31);
+  g.fillRect(29, 15, 2, 3);
+  g.fillRect(32, 20, 5, 2);
+  g.fillStyle(0x1d2636);
+  g.fillRect(15, 5, 24, 7);
+  g.fillRect(19, 0, 16, 7);
+  g.fillStyle(0xc8283c);
+  g.fillRect(19, 6, 16, 3);
+  g.fillStyle(0xffd34f);
+  g.fillRect(25, 1, 5, 5);
+  // A broad gold-edged shield stays on the soldier's leading side.
+  g.fillStyle(0xffd34f);
+  g.fillRect(37, 27, 12, 24);
+  g.fillRect(39, 51, 8, 4);
+  g.fillStyle(0x376b9c);
+  g.fillRect(39, 29, 8, 20);
+  g.fillStyle(0xbdeaff);
+  g.fillRect(40, 31, 2, 13);
+  g.fillRect(43, 36, 2, 2);
+}
+
 function drawReindeer(g: Graphics, frame: number): void {
   // Antlers
   g.fillStyle(0xd9b98a);
@@ -246,6 +290,8 @@ export function createTextures(scene: Phaser.Scene): void {
     [0x8f5bd6, 0xf4fbff],
   ];
   giftColors.forEach(([box, ribbon], index) => bake(scene, GIFT_KEYS[index], 22, 22, (g) => drawGift(g, box, ribbon)));
+
+  bake(scene, "toy-soldier", 52, 60, drawToySoldier);
 
   bake(scene, "ground", 64, 100, (g) => {
     g.fillStyle(0x8c6655);

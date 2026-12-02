@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy snowmen (icy blue, with red eyes and an ice crown; the white smiling ones are just decoration), grab the presents, and reach Santa's sleigh at the end of each level. A snowman hit freezes the elf briefly; three hits cost a life. The bump counter carries across levels and resets when a life is lost.
+The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy snowmen (icy blue, with red eyes and an ice crown; the white smiling ones are just decoration) and shield-bearing toy soldiers, grab the presents, and reach Santa's sleigh at the end of each level. Stomp a toy soldier from above to defeat it; contact from the side still hurts. An enemy hit freezes the elf briefly; three hits cost a life. The bump counter carries across levels and resets when a life is lost.
 
 ## Controls
 
@@ -40,8 +40,8 @@ Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. The
 
 ## Code layout
 
-- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk to place them.
-- `src/entities/` — reusable `Elf`, patrolling and throwing snowmen, three-stomp Snow King boss, projectile and checkpoint classes.
+- `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts, enemies and checkpoints. Add `snowmen`, `throwers` or `checkpoint` to a run chunk; exact enemy and gift placements use `spawns`.
+- `src/entities/` — reusable `Elf`, patrolling and throwing snowmen, shielded stompable toy soldiers, three-stomp Snow King boss, projectile and checkpoint classes.
 - `src/config.ts` — starting lives and movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/input.ts` — de-duplicates Phaser key events to keep toggles from firing twice.
 - `src/progress.ts` — stars per level and the run score.

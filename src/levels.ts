@@ -32,7 +32,7 @@ export type Chunk =
   | { kind: "island"; width: number; moving?: boolean }
   | { kind: "high"; length: number; gifts: number };
 
-export type SpawnKind = "snowman" | "gift";
+export type SpawnKind = "snowman" | "toy-soldier" | "gift";
 
 /** An enemy or collectible placed at an exact point, independent of the chunk layout. */
 export interface Spawn {
@@ -66,6 +66,7 @@ export interface BuiltLevel {
   spikes: number[];
   gifts: { x: number; y: number }[];
   snowmen: { x: number; left: number; right: number }[];
+  toySoldiers: { x: number; left: number; right: number }[];
   throwers: { x: number }[];
   checkpoints: { x: number; respawnX: number }[];
   movingPlatforms: { x: number; w: number; top: number; bottom: number }[];
@@ -160,6 +161,7 @@ export const LEVELS: LevelDef[] = [
     spawns: [
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 1460 },
+      { kind: "toy-soldier", x: 1900 },
     ],
   },
   {
@@ -206,6 +208,7 @@ export const LEVELS: LevelDef[] = [
     spawns: [
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 1470 },
+      { kind: "toy-soldier", x: 1940 },
     ],
   },
 ];
@@ -241,6 +244,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     spikes: [],
     gifts: [],
     snowmen: [],
+    toySoldiers: [],
     throwers: [],
     checkpoints: [],
     movingPlatforms: [],
@@ -348,8 +352,14 @@ export function buildLevel(def: LevelDef): BuiltLevel {
   for (const spawn of def.spawns ?? []) {
     if (spawn.kind === "gift") {
       level.gifts.push({ x: spawn.x, y: spawn.y ?? GIFT_GROUND_Y });
-    } else {
+    } else if (spawn.kind === "snowman") {
       level.snowmen.push({
+        x: spawn.x,
+        left: spawn.x - SPAWN_PATROL_RANGE,
+        right: spawn.x + SPAWN_PATROL_RANGE,
+      });
+    } else {
+      level.toySoldiers.push({
         x: spawn.x,
         left: spawn.x - SPAWN_PATROL_RANGE,
         right: spawn.x + SPAWN_PATROL_RANGE,
