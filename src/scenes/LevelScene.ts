@@ -21,6 +21,7 @@ import { Elf } from "../entities/Elf";
 import { Snowball } from "../entities/Snowball";
 import { SnowmanBoss } from "../entities/SnowmanBoss";
 import { SnowmanThrower } from "../entities/SnowmanThrower";
+import { ToySoldier } from "../entities/ToySoldier";
 import { onKey } from "../input";
 import { starsFor } from "../progress";
 import { LEVELS, buildLevel, type BuiltLevel, type LevelDef } from "../levels";
@@ -84,6 +85,7 @@ export class LevelScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private elf!: Elf;
   private snowmen!: Phaser.Physics.Arcade.Group;
+  private toySoldiers: ToySoldier[] = [];
   private throwers: SnowmanThrower[] = [];
   private checkpoints: Checkpoint[] = [];
   private snowballs!: Phaser.Physics.Arcade.Group;
@@ -225,6 +227,7 @@ export class LevelScene extends Phaser.Scene {
     this.freezeTime = Math.max(0, this.freezeTime - dt);
     this.bossStompCooldown = Math.max(0, this.bossStompCooldown - dt);
     this.updateSnowmen();
+    this.toySoldiers.forEach((soldier) => soldier.updatePatrol());
     this.updateMovingPlatforms();
 
     if (this.lifeLossPending && this.freezeTime === 0) {
@@ -672,6 +675,12 @@ export class LevelScene extends Phaser.Scene {
     this.physics.add.collider(this.snowmen, this.solids);
     this.physics.add.collider(this.snowmen, this.movingPlatforms);
 
+    this.toySoldiers = layout.toySoldiers.map((spawn) => new ToySoldier(this, spawn));
+    this.toySoldiers.forEach((soldier) => {
+      this.physics.add.collider(soldier, this.solids);
+      this.physics.add.collider(soldier, this.movingPlatforms);
+    });
+
     this.throwers = layout.throwers.map(
       ({ x }) =>
         new SnowmanThrower(this, x, (startX, startY, targetX, targetY, velocityX, velocityY, grounded) =>
@@ -729,6 +738,9 @@ export class LevelScene extends Phaser.Scene {
     this.snowmen.getChildren().forEach((snowman) =>
       this.physics.add.overlap(this.player, snowman, () => this.takeEnemyHit()),
     );
+    this.toySoldiers.forEach((soldier) =>
+      this.physics.add.collider(this.player, soldier, () => this.handleToySoldierContact(soldier)),
+    );
     this.throwers.forEach((thrower) =>
       this.physics.add.overlap(this.player, thrower, () => this.takeEnemyHit()),
     );
@@ -756,6 +768,26 @@ export class LevelScene extends Phaser.Scene {
     audio.sfx("hurt");
 
     if (this.enemyHits >= 3) this.lifeLossPending = true;
+  }
+
+  private handleToySoldierContact(soldier: ToySoldier): void {
+    if (this.state !== "running" || !soldier.active) return;
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const soldierBody = soldier.body as Phaser.Physics.Arcade.Body;
+    const stompedFromAbove =
+      (playerBody.blocked.down || playerBody.touching.down) && soldierBody.touching.up;
+
+    if (!stompedFromAbove) {
+      this.takeEnemyHit();
+      return;
+    }
+
+    playerBody.setVelocityY(-420);
+    soldier.defeat();
+    this.squash(0.78, 1.22);
+    audio.sfx("gift");
+    this.banner("TOY SOLDIER DEFEATED!", 0.45);
   }
 
   private launchSnowball(
