@@ -289,15 +289,28 @@ export class LevelScene extends Phaser.Scene {
     const isDown = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
     const jumpHeld = isDown(this.keys.jump) || this.pointerHeld;
 
-    // Constant run: ease toward the level's speed, faster or slower if steering.
     const left = isDown(this.keys.left);
     const right = isDown(this.keys.right);
-    // During the boss fight, ← walks backwards so the elf can line up another stomp.
-    const backwards = this.inBossFight() ? BOSS_BACKWARDS : BRAKE;
-    const multiplier = left === right ? 1 : right ? BOOST : backwards;
-    const target = this.def.runSpeed * multiplier;
-    const blend = 1 - Math.exp(-ACCELERATION * dt);
-    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+
+    if (this.inBossFight()) {
+      // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
+      // Right moves forward, left moves backward (to line up stomps), nothing pressed = stand still.
+      const target =
+        left === right
+          ? 0
+          : right
+            ? this.def.runSpeed * BOOST
+            : this.def.runSpeed * BOSS_BACKWARDS;
+      const blend = 1 - Math.exp(-ACCELERATION * dt);
+      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    } else {
+      // Constant run: ease toward the level's speed, faster or slower if steering.
+      const backwards = BRAKE;
+      const multiplier = left === right ? 1 : right ? BOOST : backwards;
+      const target = this.def.runSpeed * multiplier;
+      const blend = 1 - Math.exp(-ACCELERATION * dt);
+      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    }
 
     this.coyote = grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
