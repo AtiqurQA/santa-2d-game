@@ -1,7 +1,10 @@
 import Phaser from "phaser";
 import { GROUND_TOP } from "../config";
-
-const PATROL_SPEED = 76;
+import {
+  getToySoldierMovement,
+  TOY_SOLDIER_PATROL_SPEED,
+  type Direction,
+} from "../enemyMovement";
 
 export interface ToySoldierSpawn {
   x: number;
@@ -10,7 +13,7 @@ export interface ToySoldierSpawn {
 }
 
 export class ToySoldier extends Phaser.Physics.Arcade.Sprite {
-  private direction = 1;
+  private direction: Direction = 1;
   private defeated = false;
   private readonly left: number;
   private readonly right: number;
@@ -27,18 +30,24 @@ export class ToySoldier extends Phaser.Physics.Arcade.Sprite {
       .setOffset(12, 12)
       .setCollideWorldBounds(true)
       .setDepth(5)
-      .setVelocityX(PATROL_SPEED);
+      .setVelocityX(TOY_SOLDIER_PATROL_SPEED);
   }
 
   updatePatrol(): void {
     if (this.defeated) return;
 
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (body.blocked.left || this.x <= this.left) this.direction = 1;
-    else if (body.blocked.right || this.x >= this.right) this.direction = -1;
-
-    this.setVelocityX(this.direction * PATROL_SPEED);
-    this.setFlipX(this.direction < 0);
+    const movement = getToySoldierMovement({
+      x: this.x,
+      left: this.left,
+      right: this.right,
+      direction: this.direction,
+      blockedLeft: body.blocked.left,
+      blockedRight: body.blocked.right,
+    });
+    this.direction = movement.direction;
+    this.setVelocityX(movement.velocityX);
+    this.setFlipX(movement.flipX);
   }
 
   defeat(): void {
