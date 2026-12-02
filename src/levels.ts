@@ -140,7 +140,8 @@ export const LEVELS: LevelDef[] = [
       stars: false,
       aurora: false,
       mountainTint: 0xb9c6e0,
-      treeTint: 0x5f8f7a,
+      // Darkened from 0x5f8f7a for better contrast with the elf tunic (a11y #6, WCAG 1.4.11).
+      treeTint: 0x3d6e59,
       pitColor: 0x23384f,
       decor: ["tree", "tree-big", "tree", "snowman", "tree-big"],
     },

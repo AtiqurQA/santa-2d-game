@@ -4,6 +4,7 @@ import { LEVELS, findUnsafeEnemies } from "./levels";
 import { EndingScene } from "./scenes/EndingScene";
 import { LevelScene } from "./scenes/LevelScene";
 import { ResultsScene } from "./scenes/ResultsScene";
+import { SettingsScene } from "./scenes/SettingsScene";
 import { TitleScene } from "./scenes/TitleScene";
 import "./style.css";
 
@@ -28,7 +29,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [TitleScene, LevelScene, EndingScene, ResultsScene],
+  scene: [TitleScene, LevelScene, EndingScene, ResultsScene, SettingsScene],
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));

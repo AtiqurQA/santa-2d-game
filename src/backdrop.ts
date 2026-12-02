@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
 import type { Theme } from "./levels";
+import { getSettings } from "./settings";
 
 export interface Backdrop {
   /** Call every frame with the camera's horizontal scroll. */
@@ -15,6 +16,11 @@ interface Flake {
 }
 
 const FLAKE_COUNT = 110;
+
+/** Reduced motion respects both the system media query and the in-game toggle. */
+function effectiveFlakeCount(): number {
+  return getSettings().reducedMotion ? 0 : FLAKE_COUNT;
+}
 
 function skyTexture(scene: Phaser.Scene, theme: Theme): string {
   const key = `sky-${theme.skyTop}-${theme.skyBottom}`;
@@ -91,8 +97,10 @@ export function createBackdrop(scene: Phaser.Scene, theme: Theme): Backdrop {
     .setTint(theme.treeTint);
 
   // Flakes have their own scroll factor so near ones drift past faster than far ones.
+  // When reduced-motion is on, we skip creating them entirely (a11y #5).
   const flakes: Flake[] = [];
-  for (let index = 0; index < FLAKE_COUNT; index += 1) {
+  const flakeCount = effectiveFlakeCount();
+  for (let index = 0; index < flakeCount; index += 1) {
     const nearness = Phaser.Math.FloatBetween(0, 1);
     const image = scene.add
       .image(Phaser.Math.Between(0, VIEW_WIDTH), Phaser.Math.Between(-20, VIEW_HEIGHT), "flake")
