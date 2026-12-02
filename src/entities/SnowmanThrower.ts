@@ -8,6 +8,7 @@ export type SnowballLaunch = (
   targetY: number,
   playerVelocityX: number,
   playerVelocityY: number,
+  playerGrounded: boolean,
 ) => void;
 
 export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
@@ -34,6 +35,7 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
     playerY: number,
     playerVelocityX: number,
     playerVelocityY: number,
+    playerGrounded: boolean,
   ): void {
     const distance = this.x - playerX;
     this.setFlipX(distance > 0);
@@ -48,7 +50,7 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
     if (this.burstShotsRemaining > 0) {
       this.burstDelay -= delta;
       if (this.burstDelay <= 0) {
-        this.throwAt(playerX, playerY, playerVelocityX, playerVelocityY);
+        this.throwAt(playerX, playerY, playerVelocityX, playerVelocityY, playerGrounded);
         this.burstShotsRemaining -= 1;
       }
       return;
@@ -59,7 +61,7 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
       this.setTint(Math.floor(this.scene.time.now / 90) % 2 === 0 ? 0xffd34f : 0xff8a70);
       if (this.windUp <= 0) {
         this.clearTint();
-        this.throwAt(playerX, playerY, playerVelocityX, playerVelocityY);
+        this.throwAt(playerX, playerY, playerVelocityX, playerVelocityY, playerGrounded);
         this.burstShotsRemaining = 1;
         this.burstDelay = 0.34;
         this.cooldown = 1.8;
@@ -76,6 +78,7 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
     playerY: number,
     playerVelocityX: number,
     playerVelocityY: number,
+    playerGrounded: boolean,
   ): void {
     this.launch(
       this.x - 18,
@@ -84,6 +87,7 @@ export class SnowmanThrower extends Phaser.Physics.Arcade.Sprite {
       playerY,
       playerVelocityX,
       playerVelocityY,
+      playerGrounded,
     );
   }
 }
