@@ -146,6 +146,8 @@ export class LevelScene extends Phaser.Scene {
   private jumpBuffer = 0;
   private rising = false;
   private wasGrounded = true;
+  /** Current steering input, used to vary the dust trail's density. */
+  private steeringMode: "boost" | "brake" | "normal" = "normal";
   private invulnerability = 0;
   private freezeTime = 0;
   private lifeLossPending = false;
@@ -282,6 +284,20 @@ export class LevelScene extends Phaser.Scene {
 
     if (this.state !== "dead") this.updateElfVisual(body, grounded);
 
+    // Make boost/slow visually clearer by changing dust emission rate only.
+    if (this.state === "running") {
+      const boosting = this.steeringMode === "boost";
+      const braking = this.steeringMode === "brake";
+
+      if (boosting) {
+        this.trail.frequency = 30;   // more particles when boosting
+      } else if (braking) {
+        this.trail.frequency = 110;  // fewer particles when braking
+      } else {
+        this.trail.frequency = 70;   // default from createEffects
+      }
+    }
+
     if (grounded && !this.wasGrounded && this.state !== "dead") this.onLand();
     this.wasGrounded = grounded;
 
@@ -296,17 +312,31 @@ export class LevelScene extends Phaser.Scene {
     const isDown = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
     const jumpHeld = isDown(this.keys.jump) || this.pointerHeld;
 
-    // Constant run: ease toward the level's speed, faster or slower if steering.
     const left = isDown(this.keys.left);
     const right = isDown(this.keys.right);
-    // During the boss fight, ← walks backwards so the elf can line up another stomp.
-    const backwards = this.inBossFight() ? BOSS_BACKWARDS : BRAKE;
-    const multiplier = left === right ? 1 : right ? BOOST : backwards;
+    this.steeringMode = left === right ? "normal" : right ? "boost" : "brake";
+
     // Apply the user's game-speed setting (a11y #2, WCAG 2.2.1).
     const speedMultiplier = getSettings().speed;
-    const target = this.def.runSpeed * multiplier * speedMultiplier;
-    const blend = 1 - Math.exp(-ACCELERATION * dt);
-    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+
+    if (this.inBossFight()) {
+      // During the boss fight, stop auto-run: the elf is stationary unless the player steers.
+      // Right moves forward, left moves backward (to line up stomps), nothing pressed = stand still.
+      const target =
+        left === right
+          ? 0
+          : right
+            ? this.def.runSpeed * BOOST * speedMultiplier
+            : this.def.runSpeed * BOSS_BACKWARDS * speedMultiplier;
+      const blend = 1 - Math.exp(-ACCELERATION * dt);
+      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    } else {
+      // Constant run: ease toward the level's speed, faster or slower if steering.
+      const multiplier = left === right ? 1 : right ? BOOST : BRAKE;
+      const target = this.def.runSpeed * multiplier * speedMultiplier;
+      const blend = 1 - Math.exp(-ACCELERATION * dt);
+      body.setVelocityX(Phaser.Math.Linear(body.velocity.x, target, blend));
+    }
 
     this.coyote = grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
@@ -1048,7 +1078,15 @@ export class LevelScene extends Phaser.Scene {
     const stompedFromAbove =
       (playerBody.blocked.down || playerBody.touching.down) && bossBody.touching.up;
 
-    if (stompedFromAbove && this.bossStompCooldown === 0) {
+    // Only allow stomps when the king is in an active attack phase, not while
+    // resting or dormant. This prevents three free hits before he ever moves.
+    const canStompNow =
+      this.bossStompCooldown === 0 &&
+      this.bossPhase !== "rest" &&
+      this.bossPhase !== "dormant" &&
+      !boss.defeated;
+
+    if (stompedFromAbove && canStompNow) {
       this.bossStompCooldown = 0.6;
       // Bounce back the way you came so you can run at him again. A forward bounce
       // used to drop the elf behind him, against the ice wall, out of reach.
