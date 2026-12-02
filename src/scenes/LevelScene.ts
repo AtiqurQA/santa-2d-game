@@ -1090,8 +1090,6 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
-    // Side bump into the Snow King: treat as a shove + reward instead of a freezing
-    // hit. This makes grazing the hat feel fair and gives the player a gift to chase.
     const wasVulnerable = this.invulnerability === 0;
     this.takeEnemyHit();
     if (wasVulnerable && this.state === "running") {
@@ -1101,12 +1099,6 @@ export class LevelScene extends Phaser.Scene {
       const away = this.player.x < boss.x ? -1 : 1;
       playerBody.setVelocity(away * BUMP_KNOCKBACK_X, -BUMP_KNOCKBACK_Y);
       this.knockback = BUMP_KNOCKBACK_TIME;
-
-      // Drop a temporary gift when bumping the king. The player can back up and
-      // collect it before it fades.
-      const giftX = boss.x + away * 70;
-      const giftY = GROUND_TOP - 40;
-      this.spawnBossBumpGift(giftX, giftY);
     }
   }
 
@@ -1140,38 +1132,6 @@ export class LevelScene extends Phaser.Scene {
     this.checkpoints.forEach((item) => item.setActiveCheckpoint(item === checkpoint));
     audio.sfx("gift");
     this.banner("Checkpoint!", 0.45);
-  }
-
-  private spawnBossBumpGift(x: number, y: number): void {
-    // Use the first gift texture for this special drop. It flashes for a short
-    // time then disappears if not collected.
-    const gift = this.giftGroup.create(x, y, GIFT_KEYS[0]) as Phaser.Physics.Arcade.Sprite;
-    gift.setDepth(5);
-
-    const body = gift.body as Phaser.Physics.Arcade.StaticBody;
-    body.enable = true;
-
-    // Flash and bob for ~4 seconds.
-    this.tweens.add({
-      targets: gift,
-      y: y - 6,
-      alpha: { from: 1, to: 0.3 },
-      duration: 320,
-      yoyo: true,
-      repeat: 12,
-      ease: "Sine.inOut",
-    });
-
-    // Auto-destroy if not collected after a reasonable time.
-    this.time.delayedCall(4500, () => {
-      if (!gift.active) return;
-      this.tweens.add({
-        targets: gift,
-        alpha: 0,
-        duration: 260,
-        onComplete: () => gift.destroy(),
-      });
-    });
   }
 
   private createEffects(): void {
