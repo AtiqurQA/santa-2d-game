@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { GROUND_TOP } from "../src/config";
-import { LEVELS, buildLevel, findUnsafeEnemies, jumpReach, type LevelDef } from "../src/levels";
+import {
+  LEVELS,
+  buildLevel,
+  findUnsafeEnemies,
+  jumpReach,
+  type BuiltLevel,
+  type LevelDef,
+} from "../src/levels";
 
 const theme: LevelDef["theme"] = {
   skyTop: "#ffffff",
@@ -90,13 +97,31 @@ describe("enemy placement safety", () => {
     expect(LEVELS.flatMap((level) => findUnsafeEnemies(level))).toEqual([]);
   });
 
-  it("introduces shield, dash, and double jump in order across the levels", () => {
-    const powerUps = LEVELS.map((level) =>
-      level.spawns?.find((spawn) => spawn.kind === "power-up"),
-    ).map((spawn) => (spawn?.kind === "power-up" ? spawn.powerUp : undefined));
+  it("places each power-up later on a challenging route", () => {
+    const [village, forest, northPole] = LEVELS.map(buildLevel);
+    const [shield] = village.powerUps;
+    const [dash] = forest.powerUps;
+    const [doubleJump] = northPole.powerUps;
+    const kinds = [shield.kind, dash.kind, doubleJump.kind];
+    const pickups = [shield, dash, doubleJump];
+    const isOverGap = (x: number, ground: BuiltLevel["ground"]) =>
+      ground.some((segment, index) => {
+        const next = ground[index + 1];
+        return next !== undefined && x > segment.x + segment.w && x < next.x;
+      });
 
-    expect(powerUps).toEqual(["shield", "dash", "double-jump"]);
-    expect(buildLevel(LEVELS[0]).powerUps[0].x).toBeGreaterThan(1500);
+    expect(kinds).toEqual(["shield", "dash", "double-jump"]);
+    expect(pickups.every(({ x, y }) => x > 1500 && y < GROUND_TOP - 100)).toBe(true);
+    expect(
+      village.platforms.some(
+        (platform) =>
+          shield.x >= platform.x &&
+          shield.x <= platform.x + platform.w &&
+          shield.y === platform.y - 18,
+      ),
+    ).toBe(true);
+    expect(isOverGap(dash.x, forest.ground)).toBe(true);
+    expect(isOverGap(doubleJump.x, northPole.ground)).toBe(true);
   });
 });
 

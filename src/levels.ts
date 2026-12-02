@@ -126,7 +126,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, gifts: 2, snowmen: 1, checkpoint: true },
     ],
     spawns: [
-      { kind: "power-up", powerUp: "shield", x: 1730 },
+      { kind: "power-up", powerUp: "shield", x: 2250, y: GROUND_TOP - 198 },
       { kind: "gift", x: 1650 },
       { kind: "snowman", x: 2000 },
     ],
@@ -170,7 +170,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, throwers: 1, checkpoint: true },
     ],
     spawns: [
-      { kind: "power-up", powerUp: "dash", x: 420 },
+      { kind: "power-up", powerUp: "dash", x: 1715, y: GROUND_TOP - 190 },
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 2350 },
       { kind: "toy-soldier", x: 1990 },
@@ -219,7 +219,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 300, gifts: 3 },
     ],
     spawns: [
-      { kind: "power-up", powerUp: "double-jump", x: 420 },
+      { kind: "power-up", powerUp: "double-jump", x: 1684, y: GROUND_TOP - 190 },
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 3110 },
       { kind: "toy-soldier", x: 6293, patrol: 30 },
