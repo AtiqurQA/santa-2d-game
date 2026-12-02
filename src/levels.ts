@@ -29,8 +29,17 @@ export type Chunk =
   | { kind: "gap"; width: number }
   | { kind: "spikes"; count: number }
   | { kind: "steps" }
-  | { kind: "island"; width: number }
+  | { kind: "island"; width: number; moving?: boolean }
   | { kind: "high"; length: number; gifts: number };
+
+export type SpawnKind = "snowman" | "gift";
+
+/** An enemy or collectible placed at an exact point, independent of the chunk layout. */
+export interface Spawn {
+  x: number;
+  y?: number;
+  kind: SpawnKind;
+}
 
 export interface LevelDef {
   name: string;
@@ -39,6 +48,7 @@ export interface LevelDef {
   theme: Theme;
   chunks: Chunk[];
   boss?: boolean;
+  spawns?: Spawn[];
 }
 
 export interface Rect {
@@ -58,6 +68,7 @@ export interface BuiltLevel {
   snowmen: { x: number; left: number; right: number }[];
   throwers: { x: number }[];
   checkpoints: { x: number; respawnX: number }[];
+  movingPlatforms: { x: number; w: number; top: number; bottom: number }[];
   decor: { x: number; key: string }[];
 }
 
@@ -66,6 +77,9 @@ const SPIKE_PADDING = 160;
 const GIFT_GROUND_Y = GROUND_TOP - 22;
 const GIFT_AIR_Y = GROUND_TOP - 115;
 const GIFT_PEAK_Y = GROUND_TOP - 150;
+const SPAWN_PATROL_RANGE = 70;
+/** How far a moving platform travels above and below its resting height. */
+const MOVING_PLATFORM_TRAVEL = 80;
 
 export const LEVELS: LevelDef[] = [
   {
@@ -94,11 +108,15 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 1 },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 140 },
-      { kind: "run", length: 300, throwers: 1 },
-      { kind: "island", width: 380 },
+      { kind: "run", length: 300 },
+      { kind: "island", width: 380, moving: true },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1, checkpoint: true },
+    ],
+    spawns: [
+      { kind: "gift", x: 1650 },
+      { kind: "snowman", x: 1740 },
     ],
   },
   {
@@ -126,18 +144,22 @@ export const LEVELS: LevelDef[] = [
       { kind: "steps" },
       { kind: "gap", width: 150 },
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
-      { kind: "island", width: 420 },
+      { kind: "island", width: 420, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 300, gifts: 3 },
       { kind: "gap", width: 170 },
       { kind: "run", length: 260 },
-      { kind: "island", width: 440 },
+      { kind: "island", width: 440, moving: true },
       { kind: "run", length: 260 },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 400, gifts: 3 },
       { kind: "gap", width: 160 },
       { kind: "run", length: 300, throwers: 1, checkpoint: true },
+    ],
+    spawns: [
+      { kind: "gift", x: 1400 },
+      { kind: "snowman", x: 1460 },
     ],
   },
   {
@@ -163,14 +185,14 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 220, checkpoint: true },
       { kind: "gap", width: 180 },
       { kind: "high", length: 360, gifts: 3 },
-      { kind: "island", width: 460 },
+      { kind: "island", width: 460, moving: true },
       { kind: "run", length: 260, gifts: 2 },
       { kind: "steps" },
       { kind: "spikes", count: 2 },
       { kind: "run", length: 240, throwers: 1 },
       { kind: "gap", width: 190 },
       { kind: "run", length: 240, gifts: 2 },
-      { kind: "island", width: 480 },
+      { kind: "island", width: 480, moving: true },
       { kind: "run", length: 300, gifts: 2 },
       { kind: "spikes", count: 3 },
       { kind: "run", length: 220 },
@@ -180,6 +202,10 @@ export const LEVELS: LevelDef[] = [
       { kind: "run", length: 260, throwers: 1 },
       { kind: "gap", width: 180 },
       { kind: "run", length: 300, gifts: 3, snowmen: 1 },
+    ],
+    spawns: [
+      { kind: "gift", x: 1400 },
+      { kind: "snowman", x: 1470 },
     ],
   },
 ];
@@ -217,6 +243,7 @@ export function buildLevel(def: LevelDef): BuiltLevel {
     snowmen: [],
     throwers: [],
     checkpoints: [],
+    movingPlatforms: [],
     decor: [],
   };
   let x = 0;
@@ -298,12 +325,35 @@ export function buildLevel(def: LevelDef): BuiltLevel {
         break;
       }
       case "island": {
-        const platform = { x: x + chunk.width / 2 - 70, y: GROUND_TOP - 60, w: 140 };
-        level.platforms.push(platform);
+        const restY = GROUND_TOP - 60;
+        const platform = { x: x + chunk.width / 2 - 70, y: restY, w: 140 };
+        if (chunk.moving) {
+          level.movingPlatforms.push({
+            x: platform.x,
+            w: platform.w,
+            top: restY - MOVING_PLATFORM_TRAVEL,
+            bottom: restY,
+          });
+        } else {
+          level.platforms.push(platform);
+        }
         row(level.gifts, platform.x, platform.w, 2, platform.y - 22);
         x += chunk.width;
         break;
       }
+    }
+  }
+
+  // Explicit spawn points, placed independently of the chunk layout above.
+  for (const spawn of def.spawns ?? []) {
+    if (spawn.kind === "gift") {
+      level.gifts.push({ x: spawn.x, y: spawn.y ?? GIFT_GROUND_Y });
+    } else {
+      level.snowmen.push({
+        x: spawn.x,
+        left: spawn.x - SPAWN_PATROL_RANGE,
+        right: spawn.x + SPAWN_PATROL_RANGE,
+      });
     }
   }
 
