@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The elf runs on its own. Jump over pits and icicles, dodge patrolling snowmen, grab the presents, and reach Santa's sleigh at the end of each level. A snowman hit freezes the elf briefly; three hits cost a life. The bump counter carries across levels and resets when a life is lost.
+The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy snowmen (icy blue, with red eyes and an ice crown; the white smiling ones are just decoration), grab the presents, and reach Santa's sleigh at the end of each level. A snowman hit freezes the elf briefly; three hits cost a life. The bump counter carries across levels and resets when a life is lost.
 
 ## Controls
 
@@ -34,15 +34,20 @@ Each level is faster than the last. Collect gifts to earn up to three stars.
 
 You get 3 lives for the whole run, shown as hearts. Falling into a pit or hitting an icicle costs one. Losing the last one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 
+Finishing level 3 plays an ending where the elf flies off in Santa's sleigh. Then a results screen shows your stars and gifts for each level, plus your score. A game over goes straight to the same results screen.
+
+**Score:** 100 per gift, 500 per star, plus 1,000 per life left and a 2,000 bonus if you finish all three levels. The values are in `POINTS` in `src/progress.ts`.
+
 ## Code layout
 
 - `src/levels.ts` — level data. Levels are lists of chunks (`run`, `gap`, `spikes`, `steps`, `island`, `high`) that `buildLevel` turns into ground, platforms, hazards, gifts and snowman patrols. Add `snowmen` to a run chunk to place patrollers.
 - `src/config.ts` — starting lives and movement tuning (gravity, jump, coyote time, jump buffer, boost/brake).
 - `src/input.ts` — de-duplicates Phaser key events to keep toggles from firing twice.
+- `src/progress.ts` — stars per level and the run score.
 - `src/audio.ts` — Web Audio chiptune player and sound effects. The carols are public domain and written as note strings, e.g. `"E5/1 G5/0.5"`.
 - `src/textures.ts` — all pixel art is drawn in code.
 - `src/backdrop.ts` — sky, parallax mountains and trees, snowfall.
-- `src/scenes/` — `TitleScene` and `LevelScene`.
+- `src/scenes/` — `TitleScene`, `LevelScene`, `EndingScene` (sleigh cutscene) and `ResultsScene` (stars per level and score).
 
 Create a production build with `npm run build`.
 
