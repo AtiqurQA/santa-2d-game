@@ -129,6 +129,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "power-up", powerUp: "shield", x: 2250, y: GROUND_TOP - 198 },
       { kind: "gift", x: 1650 },
       { kind: "snowman", x: 2000 },
+      { kind: "snowman", x: 2600, patrol: 45 },
     ],
   },
   {

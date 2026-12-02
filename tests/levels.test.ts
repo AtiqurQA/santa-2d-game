@@ -120,6 +120,7 @@ describe("enemy placement safety", () => {
           shield.y === platform.y - 18,
       ),
     ).toBe(true);
+    expect(village.snowmen.some((enemy) => enemy.x > shield.x && enemy.x - shield.x < 500)).toBe(true);
     expect(isOverGap(dash.x, forest.ground)).toBe(true);
     expect(isOverGap(doubleJump.x, northPole.ground)).toBe(true);
   });
