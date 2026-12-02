@@ -22,6 +22,8 @@ import { ELF_RUN_FRAMES, ENEMY_SNOWMAN_FRAMES, GIFT_KEYS, createTextures } from 
 
 type State = "intro" | "running" | "dead" | "finished";
 
+const MOVING_PLATFORM_SPEED = 40;
+
 const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   fontFamily: "monospace",
   fontSize: "16px",
@@ -48,6 +50,8 @@ export class LevelScene extends Phaser.Scene {
   private state: State = "intro";
   private paused = false;
   private lives = START_LIVES;
+  /** True when this level was entered via "next level" rather than a fresh start. */
+  private transitioned = false;
 
   /** Invisible physics body; `elf` is the sprite drawn on top so it can squash freely. */
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -58,6 +62,7 @@ export class LevelScene extends Phaser.Scene {
   private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
   private solids: Phaser.GameObjects.TileSprite[] = [];
+  private movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
   private spikes!: Phaser.Physics.Arcade.StaticGroup;
   private giftGroup!: Phaser.Physics.Arcade.StaticGroup;
 
@@ -92,8 +97,9 @@ export class LevelScene extends Phaser.Scene {
     super("Level");
   }
 
-  init(data: { level?: number }): void {
+  init(data: { level?: number; transitioned?: boolean }): void {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
+    this.transitioned = data.transitioned ?? false;
     this.def = LEVELS[this.levelIndex];
     this.layout = buildLevel(this.def);
     if (
@@ -163,6 +169,7 @@ export class LevelScene extends Phaser.Scene {
     this.invulnerability = Math.max(0, this.invulnerability - dt);
     this.freezeTime = Math.max(0, this.freezeTime - dt);
     this.updateSnowmen();
+    this.updateMovingPlatforms();
 
     if (this.lifeLossPending && this.freezeTime === 0) {
       this.lifeLossPending = false;
@@ -263,6 +270,21 @@ export class LevelScene extends Phaser.Scene {
       snowman.setData("direction", direction);
       snowman.setVelocityX(direction * 55);
       snowman.setFlipX(direction < 0);
+    }
+  }
+
+  private updateMovingPlatforms(): void {
+    for (const tile of this.movingPlatforms) {
+      const body = tile.body as Phaser.Physics.Arcade.Body;
+      const top = tile.getData("top") as number;
+      const bottom = tile.getData("bottom") as number;
+      let direction = tile.getData("direction") as number;
+
+      if (tile.y <= top) direction = 1;
+      else if (tile.y >= bottom) direction = -1;
+
+      tile.setData("direction", direction);
+      body.setVelocityY(direction * MOVING_PLATFORM_SPEED);
     }
   }
 
@@ -529,6 +551,28 @@ export class LevelScene extends Phaser.Scene {
     }
     this.solids = solids;
 
+    const movingPlatforms: Phaser.GameObjects.TileSprite[] = [];
+    for (const spawn of layout.movingPlatforms) {
+      const tile = this.add
+        .tileSprite(spawn.x, spawn.bottom, spawn.w, 20, "snow-platform")
+        .setOrigin(0)
+        .setDepth(2);
+      this.physics.add.existing(tile, false);
+      // Dynamic but immovable: patrols between top/bottom, one-way like the static platforms.
+      const body = tile.body as Phaser.Physics.Arcade.Body;
+      body.setImmovable(true);
+      body.setAllowGravity(false);
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+      tile.setData("top", spawn.top);
+      tile.setData("bottom", spawn.bottom);
+      tile.setData("direction", -1);
+      body.setVelocityY(-MOVING_PLATFORM_SPEED);
+      movingPlatforms.push(tile);
+    }
+    this.movingPlatforms = movingPlatforms;
+
     this.snowmen = this.physics.add.group();
     for (const spawn of layout.snowmen) {
       const snowman = this.snowmen.create(spawn.x, GROUND_TOP - 28, ENEMY_SNOWMAN_FRAMES[0]) as Phaser.Physics.Arcade.Sprite;
@@ -555,6 +599,7 @@ export class LevelScene extends Phaser.Scene {
       snowman.setVelocityX(55);
     }
     this.physics.add.collider(this.snowmen, this.solids);
+    this.physics.add.collider(this.snowmen, this.movingPlatforms);
 
     this.spikes = this.physics.add.staticGroup();
     for (const x of layout.spikes) {
@@ -594,6 +639,7 @@ export class LevelScene extends Phaser.Scene {
     this.events.on("postupdate", this.syncElf);
 
     this.physics.add.collider(this.player, this.solids);
+    this.physics.add.collider(this.player, this.movingPlatforms);
     this.physics.add.overlap(this.player, this.giftGroup, (_player, gift) =>
       this.collectGift(gift as Phaser.Physics.Arcade.Sprite),
     );
@@ -779,11 +825,50 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private playIntro(): void {
-    this.banner(this.def.name, 0.7);
+    const start = () => {
+      this.banner(this.def.name, 0.7);
+      this.time.delayedCall(1100, () => {
+        this.banner("GO!", 0.25);
+        audio.sfx("go");
+        this.state = "running";
+      });
+    };
+    if (this.transitioned) this.showTransitionCard(start);
+    else start();
+  }
+
+  /** Shown only when moving straight from one level into the next (not a fresh start). */
+  private showTransitionCard(onDone: () => void): void {
+    const depth = 40;
+    const text = (y: number, value: string, size: number, color: string) =>
+      this.add
+        .text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" })
+        .setOrigin(0.5);
+    const dim = this.add
+      .rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.45)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(depth);
+    const card = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10).setScrollFactor(0).setDepth(depth + 1);
+    card.add([
+      this.add.rectangle(0, 0, 440, 190, 0xfff5d9).setStrokeStyle(5, 0x31566a),
+      text(-46, `LEVEL ${this.levelIndex + 1} OF ${LEVELS.length}`, 16, "#6a8592"),
+      text(-10, this.def.name.toUpperCase(), 28, "#b6534b").setFontStyle("bold"),
+      text(46, "Get ready!", 17, "#274c5b"),
+    ]);
+    card.setScale(0.7).setAlpha(0);
+    this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 320, ease: "Back.out" });
     this.time.delayedCall(1100, () => {
-      this.banner("GO!", 0.25);
-      audio.sfx("go");
-      this.state = "running";
+      this.tweens.add({
+        targets: [card, dim],
+        alpha: 0,
+        duration: 250,
+        onComplete: () => {
+          card.destroy();
+          dim.destroy();
+          onDone();
+        },
+      });
     });
   }
 }
