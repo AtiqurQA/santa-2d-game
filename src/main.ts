@@ -34,8 +34,10 @@ const game = new Phaser.Game({
 
 window.addEventListener("beforeunload", () => game.destroy(true));
 
-// While developing (npm run dev), warn about enemies placed where they can't be passed fairly.
+// While developing (npm run dev), warn about enemies placed where they can't be passed fairly,
+// and expose the game on window for debugging + Playwright level screenshots. Not shipped in prod.
 if (import.meta.env.DEV) {
+  (window as unknown as { __game: Phaser.Game }).__game = game;
   for (const level of LEVELS) {
     for (const problem of findUnsafeEnemies(level)) console.warn(`[level check] ${problem}`);
   }

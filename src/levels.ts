@@ -156,6 +156,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x3d6e59,
       pitColor: 0x23384f,
       decor: ["tree", "tree-big", "tree", "snowman", "tree-big"],
+      painterlyBackdrop: "/backdrops/l2-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
@@ -203,6 +204,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x22385e,
       pitColor: 0x0b1428,
       decor: ["candy", "tree-lights", "lamp", "candy", "snowman", "tree-lights"],
+      painterlyBackdrop: "/backdrops/l3-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
@@ -250,6 +252,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x463a6a,
       pitColor: 0x261c3f,
       decor: ["gingerbread", "candy", "tree-lights", "lamp", "candy", "gingerbread"],
+      painterlyBackdrop: "/backdrops/l4-painterly.png",
     },
     // A clear step up from level 3: more pits and spikes, three moving platforms,
     // three toy soldiers and snowball throwers, with a cocoa and a dash to help.
@@ -306,6 +309,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x27325f,
       pitColor: 0x060a1c,
       decor: ["ice-crystal", "lamp", "ice-crystal", "tree-lights", "ice-crystal"],
+      painterlyBackdrop: "/backdrops/l5-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },

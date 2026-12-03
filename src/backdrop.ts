@@ -3,6 +3,9 @@ import { GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "./config";
 import type { Theme } from "./levels";
 import { getSettings } from "./settings";
 import { createFlatModernBackdrop } from "./flatModernBackdrop";
+import { painterlyTextureKey } from "./painterlyKey";
+
+export { painterlyTextureKey };
 
 export interface Backdrop {
   /** Call every frame with the camera's horizontal scroll. */
@@ -87,22 +90,10 @@ function createSnowfall(scene: Phaser.Scene): Backdrop | null {
   };
 }
 
-/**
- * LevelScene preloads painterly backdrops under keys like `backdrop-painterly-0`.
- * We don't know the levelIndex in createBackdrop, so we look up any loaded
- * texture that matches the given URL suffix.
- */
 function findPainterlyTexture(scene: Phaser.Scene, url: string | undefined): string | null {
   if (!url) return null;
-  // The LevelScene preload registers keys as `backdrop-painterly-<levelIndex>`;
-  // all loaded painterly keys are prefixed that way, and only one is active
-  // per scene so we return the first one that matches.
-  for (const key of scene.textures.getTextureKeys()) {
-    if (key.startsWith("backdrop-painterly-") && scene.textures.exists(key)) {
-      return key;
-    }
-  }
-  return null;
+  const key = painterlyTextureKey(url);
+  return scene.textures.exists(key) ? key : null;
 }
 
 function skyTexture(scene: Phaser.Scene, theme: Theme): string {

@@ -1,10 +1,30 @@
 import Phaser from "phaser";
 import { audio } from "../audio";
-import { createBackdrop, type Backdrop } from "../backdrop";
+import { createBackdrop, painterlyTextureKey, type Backdrop } from "../backdrop";
 import { GROUND_DEPTH, GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
 import { onKey } from "../input";
-import { LEVELS } from "../levels";
+import { LEVELS, type Theme } from "../levels";
 import { GIFT_KEYS, REINDEER_FRAMES, createTextures } from "../textures";
+
+/**
+ * The ending uses its own dedicated painterly backdrop — a warm Christmas-Eve
+ * village — rather than the final level's icy Snow King palette, so the sleigh
+ * flies across a celebratory sky. Falls through to the pixel path if the
+ * painterly PNG isn't loaded for some reason.
+ */
+const ENDING_BACKDROP_URL = "/backdrops/ending-painterly.png";
+const ENDING_THEME: Theme = {
+  ...LEVELS[LEVELS.length - 1].theme,
+  // Warmer procedural fallback (deep twilight → warm pink) so even without the
+  // PNG the mood is celebratory rather than boss-fight.
+  skyTop: "#1a2b52",
+  skyBottom: "#f0b9a8",
+  stars: true,
+  aurora: false,
+  mountainTint: 0xb8c9d9,
+  treeTint: 0x3f5e6f,
+  painterlyBackdrop: ENDING_BACKDROP_URL,
+};
 
 const FLIGHT_MS = 7000;
 const TEXT_STYLE = {
@@ -26,12 +46,19 @@ export class EndingScene extends Phaser.Scene {
     super("Ending");
   }
 
+  preload(): void {
+    // Dedicated painterly backdrop for the ending cutscene (Christmas Eve
+    // village). Phaser's loader is idempotent.
+    const key = painterlyTextureKey(ENDING_BACKDROP_URL);
+    if (!this.textures.exists(key)) this.load.image(key, ENDING_BACKDROP_URL);
+  }
+
   create(): void {
     createTextures(this);
     this.leaving = false;
     this.scroll = 0;
     this.startedAt = this.time.now;
-    this.backdrop = createBackdrop(this, LEVELS[LEVELS.length - 1].theme);
+    this.backdrop = createBackdrop(this, ENDING_THEME);
     this.cameras.main.fadeIn(500, 11, 29, 43);
     audio.play("jingle");
 

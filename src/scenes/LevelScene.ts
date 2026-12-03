@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { audio } from "../audio";
-import { createBackdrop, type Backdrop } from "../backdrop";
+import { createBackdrop, painterlyTextureKey, type Backdrop } from "../backdrop";
 import {
   ACCELERATION,
   BOOST,
@@ -239,7 +239,7 @@ export class LevelScene extends Phaser.Scene {
     // Phaser's loader is idempotent — safe to call every scene start.
     const backdrop = this.def?.theme.painterlyBackdrop;
     if (backdrop) {
-      const key = `backdrop-painterly-${this.levelIndex}`;
+      const key = painterlyTextureKey(backdrop);
       if (!this.textures.exists(key)) this.load.image(key, backdrop);
     }
   }
