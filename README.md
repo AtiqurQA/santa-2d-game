@@ -35,7 +35,7 @@ The elf runs on its own. Jump over pits and icicles, dodge the patrolling enemy 
 
 Each level is faster than the last. Collect gifts to earn up to three stars; collect at least half the gifts in a level to unlock the next stage.
 
-Levels 1–3 each introduce one temporary power-up (levels 4 and 5 bring back the cocoa and the shield): the snowflake shield blocks one enemy hit, the peppermint dash can be saved and activated for a four-second speed burst, and hot cocoa grants one extra midair jump if used within eight seconds. The dash also has an on-screen button for touch play. The shield does not prevent damage from spikes or falling.
+Levels 1–3 each introduce one temporary power-up (level 4 brings back the cocoa and the dash, and level 5 the shield): the snowflake shield blocks one enemy hit, the peppermint dash can be saved and activated for a four-second speed burst, and hot cocoa grants one extra midair jump if used within eight seconds. The dash also has an on-screen button for touch play. The shield does not prevent damage from spikes or falling.
 
 You get 3 shared lives for the whole run, shown as hearts. Falling into a pit, hitting an icicle, or taking three enemy hits costs one. When the hearts run out you're on your **last life** (a flashing LAST LIFE! warning) and still get one more try; losing that one is game over, and you start again from level 1. Change `START_LIVES` in `src/config.ts` to adjust.
 
