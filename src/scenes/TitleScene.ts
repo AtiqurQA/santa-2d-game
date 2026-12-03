@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { audio } from "../audio";
 import { createBackdrop, type Backdrop } from "../backdrop";
-import { GROUND_DEPTH, GROUND_TOP, START_LIVES, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
+import { GROUND_DEPTH, GROUND_TOP, VIEW_HEIGHT, VIEW_WIDTH } from "../config";
 import { onKey } from "../input";
 import { LEVELS } from "../levels";
 import { ELF_RUN_FRAMES, GIFT_KEYS, createTextures } from "../textures";
@@ -23,6 +23,13 @@ export class TitleScene extends Phaser.Scene {
     this.starting = false;
     this.backdrop = createBackdrop(this, LEVELS[0].theme);
     this.ground = this.add.tileSprite(0, GROUND_TOP, VIEW_WIDTH, GROUND_DEPTH, "ground").setOrigin(0).setDepth(2);
+    this.add
+      .graphics()
+      .fillStyle(0x0b2637, 0.78)
+      .fillRoundedRect(86, 34, 788, 402, 28)
+      .lineStyle(2, 0xc3f0e2, 0.24)
+      .strokeRoundedRect(86, 34, 788, 402, 28)
+      .setDepth(3);
 
     if (!this.anims.exists("elf-run")) {
       this.anims.create({ key: "elf-run", frames: ELF_RUN_FRAMES.map((key) => ({ key })), frameRate: 12, repeat: -1 });
@@ -33,46 +40,86 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: gift, y: gift.y - 10, duration: 700 + index * 90, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     });
 
+    this.add
+      .graphics()
+      .fillStyle(0x1c4a56, 1)
+      .fillRoundedRect(VIEW_WIDTH / 2 - 88, 59, 176, 27, 14)
+      .setDepth(19);
     const title = this.add
-      .text(VIEW_WIDTH / 2, 110, "SAVE CHRISTMAS!", {
-        fontFamily: "monospace",
-        fontSize: "60px",
+      .text(VIEW_WIDTH / 2, 126, "SAVE CHRISTMAS!", {
+        fontFamily: "Arial, Helvetica, sans-serif",
+        fontSize: "56px",
         fontStyle: "bold",
-        color: "#fff5d9",
-        stroke: "#b6534b",
-        strokeThickness: 10,
+        color: "#fff3d4",
+      })
+      .setOrigin(0.5)
+      .setDepth(20)
+      .setShadow(0, 4, "#071923", 8, false, true);
+    this.add
+      .text(VIEW_WIDTH / 2, 73, "A WINTER ADVENTURE", {
+        fontFamily: "Arial, Helvetica, sans-serif",
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: "#c5e9d8",
+        letterSpacing: 2,
       })
       .setOrigin(0.5)
       .setDepth(20);
-    this.tweens.add({ targets: title, scale: 1.04, duration: 900, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.tweens.add({ targets: title, scale: 1.025, duration: 1100, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
-    const style = { fontFamily: "monospace", color: "#fff8dc", stroke: "#31566a", strokeThickness: 5 };
-    this.add.text(VIEW_WIDTH / 2, 170, "The Great Present Heist", { ...style, fontSize: "20px" }).setOrigin(0.5).setDepth(20);
+    const style = { fontFamily: "Arial, Helvetica, sans-serif", color: "#f0f7f2" };
+    this.add
+      .text(VIEW_WIDTH / 2, 177, "THE GREAT PRESENT HEIST", {
+        ...style,
+        fontSize: "17px",
+        fontStyle: "bold",
+        color: "#ffd166",
+        letterSpacing: 1,
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
     this.add
       .text(
         VIEW_WIDTH / 2,
-        230,
-        `The elf runs on its own: jump the gaps and icicles,\ngrab the gifts and reach Santa's sleigh. You have ${START_LIVES} shared lives!`,
+        232,
+        `Dash through a snowy village, dodge the hazards,\nand bring every present safely to Santa's sleigh.`,
         {
-        ...style,
-        fontSize: "15px",
-        align: "center",
-        lineSpacing: 6,
+          ...style,
+          fontSize: "16px",
+          align: "center",
+          lineSpacing: 9,
         },
       )
       .setOrigin(0.5)
       .setDepth(20);
 
+    this.add
+      .graphics()
+      .fillStyle(0x8e5c28, 1)
+      .fillRoundedRect(326, 299, 308, 56, 18)
+      .fillStyle(0xffc857, 1)
+      .fillRoundedRect(326, 291, 308, 56, 18)
+      .lineStyle(2, 0xffe7a5, 0.9)
+      .strokeRoundedRect(326, 291, 308, 56, 18)
+      .setDepth(19);
     const prompt = this.add
-      .text(VIEW_WIDTH / 2, 300, "PRESS SPACE OR TAP TO START", { ...style, fontSize: "22px", color: "#ffd34f" })
+      .text(VIEW_WIDTH / 2, 300, "START ADVENTURE", {
+        ...style,
+        fontSize: "17px",
+        fontStyle: "bold",
+        color: "#173a43",
+        letterSpacing: 1,
+      })
       .setOrigin(0.5)
+      .setPosition(VIEW_WIDTH / 2, 319)
       .setDepth(20);
-    this.tweens.add({ targets: prompt, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: prompt, scale: 1.03, duration: 750, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
     this.levelSelectionText = this.add
       .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, "1 new run · 2–3 unlock at 50% presents · M music · S settings", {
         ...style,
-        fontSize: "13px",
+        fontSize: "12px",
+        color: "#c8dddc",
       })
       .setOrigin(0.5)
       .setDepth(20);

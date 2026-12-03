@@ -14,11 +14,11 @@ interface ResultsData {
   reached?: number;
 }
 
-const INK = "#274c5b";
-const ACCENT = "#b6534b";
-const MUTED = "#6a8592";
-const GOLD = "#e0a521";
-const FONT = "monospace";
+const INK = "#e8f1ef";
+const ACCENT = "#fff3d4";
+const MUTED = "#aec4c4";
+const GOLD = "#ffd166";
+const FONT = "Arial, Helvetica, sans-serif";
 
 const stars = (count: number) => "★".repeat(count) + "☆".repeat(3 - count);
 const formatScore = (score: number) => score.toLocaleString("en-US");
@@ -49,7 +49,7 @@ export class ResultsScene extends Phaser.Scene {
     createTextures(this);
     const theme = LEVELS[this.summary.completed ? 0 : this.reached].theme;
     this.backdrop = createBackdrop(this, theme);
-    this.add.rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.35).setOrigin(0).setDepth(-10);
+    this.add.rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x06121d, 0.48).setOrigin(0).setDepth(-10);
     this.cameras.main.fadeIn(400, 11, 29, 43);
     audio.play(this.summary.completed ? "jingle" : LEVELS[this.reached].song);
 
@@ -58,22 +58,19 @@ export class ResultsScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: "34px",
         fontStyle: "bold",
-        color: "#fff5d9",
-        stroke: ACCENT,
-        strokeThickness: 7,
+        color: ACCENT,
       })
       .setOrigin(0.5)
-      .setDepth(20);
+      .setDepth(20)
+      .setShadow(0, 3, "#06121d", 8, false, true);
 
     this.createRunCard();
 
     this.add
       .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 22, "SPACE or tap to play again  ·  ESC title screen", {
         fontFamily: FONT,
-        fontSize: "15px",
-        color: "#fff8dc",
-        stroke: "#31566a",
-        strokeThickness: 4,
+        fontSize: "14px",
+        color: "#e5efeb",
       })
       .setOrigin(0.5)
       .setDepth(20);
@@ -95,14 +92,21 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   private createRunCard(): void {
-    const width = 520;
+    const width = 540;
     const x = (VIEW_WIDTH - width) / 2;
     const y = 82;
-    this.add.rectangle(x, y, width, 400, 0xfff5d9).setOrigin(0).setStrokeStyle(5, 0xb6534b).setDepth(10);
+    this.add
+      .graphics()
+      .fillStyle(0x102e3e, 0.96)
+      .fillRoundedRect(x, y, width, 400, 22)
+      .lineStyle(2, 0x8dd9c3, 0.7)
+      .strokeRoundedRect(x, y, width, 400, 22)
+      .setDepth(10);
+    this.add.graphics().fillStyle(0xffd166, 1).fillRoundedRect(VIEW_WIDTH / 2 - 38, y + 14, 76, 5, 3).setDepth(11);
     const text = (tx: number, ty: number, value: string, size: number, color: string) =>
       this.add.text(tx, ty, value, { fontFamily: FONT, fontSize: `${size}px`, color }).setDepth(11);
 
-    text(x + 24, y + 16, "YOUR RUN", 18, ACCENT).setFontStyle("bold");
+    text(x + 24, y + 18, "YOUR RUN", 14, "#9cd6c2").setFontStyle("bold");
 
     this.summary.levels.forEach((level, index) => {
       const rowY = y + 56 + index * 56;

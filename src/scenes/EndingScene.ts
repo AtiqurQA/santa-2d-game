@@ -7,7 +7,13 @@ import { LEVELS } from "../levels";
 import { GIFT_KEYS, REINDEER_FRAMES, createTextures } from "../textures";
 
 const FLIGHT_MS = 7000;
-const TEXT_STYLE = { fontFamily: "monospace", color: "#fff8dc", stroke: "#b6534b", align: "center" };
+const TEXT_STYLE = {
+  fontFamily: "Arial, Helvetica, sans-serif",
+  color: "#fff3d4",
+  stroke: "#0b2637",
+  align: "center",
+  fontStyle: "bold",
+};
 
 /** Cutscene after the last level: the elf rides Santa's sleigh across the night sky. */
 export class EndingScene extends Phaser.Scene {
@@ -142,11 +148,19 @@ export class EndingScene extends Phaser.Scene {
   }
 
   private showCaptions(): void {
+    this.add
+      .graphics()
+      .fillStyle(0x102e3e, 0.78)
+      .fillRoundedRect(112, VIEW_HEIGHT / 2 - 46, VIEW_WIDTH - 224, 142, 22)
+      .lineStyle(2, 0x8dd9c3, 0.72)
+      .strokeRoundedRect(112, VIEW_HEIGHT / 2 - 46, VIEW_WIDTH - 224, 142, 22)
+      .setDepth(19);
     const caption = (y: number, text: string, size: number, delay: number) => {
       const object = this.add
-        .text(VIEW_WIDTH / 2, y, text, { ...TEXT_STYLE, fontSize: `${size}px`, strokeThickness: size / 5 })
+        .text(VIEW_WIDTH / 2, y, text, { ...TEXT_STYLE, fontSize: `${size}px`, strokeThickness: size / 10 })
         .setOrigin(0.5)
         .setDepth(20)
+        .setShadow(0, 3, "#06121d", 6, false, true)
         .setAlpha(0);
       this.tweens.add({ targets: object, alpha: 1, y: y - 10, duration: 700, delay, ease: "Cubic.out" });
       return object;
