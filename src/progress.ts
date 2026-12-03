@@ -36,7 +36,7 @@ const giftTotals = LEVELS.map((level) => buildLevel(level).gifts.length);
 
 /**
  * @param results gifts collected per finished level (index = level)
- * @param livesLeft lives remaining at the end (0 on game over)
+ * @param livesLeft hearts remaining at the end (only counted when the run was completed)
  */
 export function summarizeRun(results: (number | undefined)[], livesLeft: number, completed: boolean): RunSummary {
   const levels = LEVELS.map((level, index) => {

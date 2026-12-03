@@ -78,3 +78,50 @@ export function consumeDoubleJump(state: PowerUpState): { state: PowerUpState; c
     consumed: true,
   };
 }
+
+/** The top edge of something the elf can stand on, moving vertically at `velocityY` px/s. */
+export interface LandingSurface {
+  left: number;
+  right: number;
+  top: number;
+  velocityY?: number;
+}
+
+/** The elf's body while airborne: feet position, side edges and velocity in px/s. */
+export interface FallingBody {
+  left: number;
+  right: number;
+  bottom: number;
+  velocityX: number;
+  velocityY: number;
+}
+
+/**
+ * Will the elf touch down on one of `surfaces` within `seconds`?
+ *
+ * A jump pressed just before landing is buffered and fires as a normal jump on
+ * touchdown, so it must not spend the hot-cocoa double jump.
+ */
+export function landsWithin(
+  body: FallingBody,
+  surfaces: readonly LandingSurface[],
+  seconds: number,
+  gravity: number,
+): boolean {
+  if (seconds <= 0) return false;
+
+  for (const surface of surfaces) {
+    const gap = surface.top - body.bottom;
+    // Only surfaces at or below the feet can be landed on (platforms are one-way).
+    if (gap < -1) continue;
+
+    // Feet and surface meet when 0.5·g·t² + relativeVelocity·t − gap = 0.
+    const relativeVelocity = body.velocityY - (surface.velocityY ?? 0);
+    const time = (-relativeVelocity + Math.sqrt(relativeVelocity ** 2 + 2 * gravity * Math.max(0, gap))) / gravity;
+    if (time > seconds) continue;
+
+    const drift = body.velocityX * time;
+    if (body.right + drift > surface.left && body.left + drift < surface.right) return true;
+  }
+  return false;
+}

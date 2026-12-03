@@ -116,7 +116,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: prompt, scale: 1.03, duration: 750, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
     this.levelSelectionText = this.add
-      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, "1 new run · 2–3 unlock at 50% presents · M music · S settings", {
+      .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 26, `1 new run · 2–${LEVELS.length} unlock at 50% presents · M music · S settings`, {
         ...style,
         fontSize: "12px",
         color: "#c8dddc",
@@ -151,7 +151,7 @@ export class TitleScene extends Phaser.Scene {
     const lives = this.registry.get(LIVES_KEY);
     if (
       level > getHighestUnlockedLevel(this.registry) ||
-      (level > 0 && (typeof lives !== "number" || lives <= 0))
+      (level > 0 && (typeof lives !== "number" || lives < 0))
     ) {
       this.levelSelectionText.setText("Collect 50% of each earlier stage's presents to unlock this level.");
       return;

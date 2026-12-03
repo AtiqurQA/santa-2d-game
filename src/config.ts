@@ -1,4 +1,7 @@
-/** Lives at the start of a run. They carry across levels; losing the last one is game over. */
+/**
+ * Hearts at the start of a run. They carry across levels. When they run out the elf
+ * is on its last life and gets one more try; dying on that last life is game over.
+ */
 export const START_LIVES = 3;
 export const PRESENTS_REQUIRED_RATIO = 0.5;
 

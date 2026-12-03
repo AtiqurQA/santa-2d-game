@@ -16,7 +16,7 @@ export interface Theme {
 
 /**
  * Levels are built from chunks so every jump stays within the elf's reach.
- * At the default run speeds a full jump clears about 210–265px.
+ * At the default run speeds a full jump clears about 210–285px.
  */
 export type Chunk =
   | {
@@ -125,7 +125,7 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       // Checkpoints removed from L1 and L2 per playtest feedback — respawn at the
       // level's start instead of mid-level, so the mental model matches "sleigh =
-      // level boundary". L3 keeps its mid-checkpoint because it's the hardest.
+      // level boundary". Levels 3–5 keep a mid-level checkpoint because they're the hardest.
       { kind: "run", length: 300, gifts: 2, snowmen: 1 },
     ],
     spawns: [
@@ -187,7 +187,6 @@ export const LEVELS: LevelDef[] = [
     name: "North Pole at Night",
     runSpeed: 290,
     song: "wish",
-    boss: true,
     theme: {
       skyTop: "#081230",
       skyBottom: "#2e4479",
@@ -222,7 +221,6 @@ export const LEVELS: LevelDef[] = [
       { kind: "spikes", count: 2 },
       { kind: "run", length: 260 },
       { kind: "gap", width: 180 },
-      // No snowman here: the boss fight starts on this stretch.
       { kind: "run", length: 300, gifts: 3 },
     ],
     spawns: [
@@ -230,6 +228,106 @@ export const LEVELS: LevelDef[] = [
       { kind: "gift", x: 1400 },
       { kind: "snowman", x: 3110 },
       { kind: "toy-soldier", x: 6293, patrol: 30 },
+    ],
+  },
+  {
+    name: "Candy Cane Lane",
+    runSpeed: 305,
+    song: "wenceslas",
+    theme: {
+      skyTop: "#3d3170",
+      skyBottom: "#f0a6b4",
+      stars: true,
+      aurora: false,
+      mountainTint: 0xc4b2dc,
+      treeTint: 0x463a6a,
+      pitColor: 0x261c3f,
+      decor: ["gingerbread", "candy", "tree-lights", "lamp", "candy", "gingerbread"],
+    },
+    // A clear step up from level 3: more pits and spikes, three moving platforms,
+    // three toy soldiers and snowball throwers, with a cocoa and a dash to help.
+    chunks: [
+      { kind: "run", length: 450, gifts: 2 },
+      { kind: "gap", width: 200 },
+      { kind: "run", length: 540, gifts: 2, snowmen: 2 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 260 },
+      { kind: "island", width: 500, moving: true },
+      { kind: "run", length: 560, gifts: 2, throwers: 1 },
+      { kind: "gap", width: 210 },
+      { kind: "high", length: 400, gifts: 4 },
+      { kind: "steps" },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 260, checkpoint: true },
+      { kind: "gap", width: 210 },
+      { kind: "run", length: 560, gifts: 2, snowmen: 1 },
+      { kind: "island", width: 520, moving: true },
+      { kind: "run", length: 400, throwers: 1 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 260 },
+      { kind: "gap", width: 200 },
+      { kind: "run", length: 640, gifts: 3, snowmen: 2 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 260 },
+      { kind: "island", width: 500, moving: true },
+      { kind: "run", length: 560, gifts: 2, throwers: 1 },
+      { kind: "gap", width: 210 },
+      { kind: "high", length: 360, gifts: 3 },
+      { kind: "gap", width: 210 },
+      { kind: "run", length: 440, gifts: 3 },
+    ],
+    spawns: [
+      { kind: "power-up", powerUp: "double-jump", x: 4967, y: GROUND_TOP - 190 },
+      { kind: "power-up", powerUp: "dash", x: 7328, y: GROUND_TOP - 190 },
+      { kind: "toy-soldier", x: 3360, patrol: 40 },
+      // Patrols under the low step platform: hop up onto it to get past.
+      { kind: "toy-soldier", x: 3720, patrol: 40 },
+      { kind: "toy-soldier", x: 10800, patrol: 40 },
+    ],
+  },
+  {
+    name: "The Snow King's Ice Palace",
+    runSpeed: 310,
+    song: "joy",
+    boss: true,
+    theme: {
+      skyTop: "#090d2b",
+      skyBottom: "#3a2d6b",
+      stars: true,
+      aurora: true,
+      mountainTint: 0x6a7cb0,
+      treeTint: 0x27325f,
+      pitColor: 0x060a1c,
+      decor: ["ice-crystal", "lamp", "ice-crystal", "tree-lights", "ice-crystal"],
+    },
+    chunks: [
+      { kind: "run", length: 500, gifts: 2 },
+      { kind: "gap", width: 190 },
+      { kind: "run", length: 420, gifts: 2, snowmen: 1 },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 240 },
+      { kind: "island", width: 500, moving: true },
+      { kind: "run", length: 560, gifts: 2, throwers: 1 },
+      { kind: "gap", width: 200 },
+      { kind: "high", length: 400, gifts: 4 },
+      { kind: "steps" },
+      { kind: "gap", width: 190 },
+      { kind: "run", length: 260, checkpoint: true },
+      { kind: "spikes", count: 3 },
+      { kind: "run", length: 440, gifts: 2, snowmen: 1 },
+      { kind: "island", width: 520, moving: true },
+      { kind: "run", length: 260, gifts: 2 },
+      { kind: "gap", width: 210 },
+      { kind: "high", length: 360, gifts: 3 },
+      { kind: "spikes", count: 2 },
+      { kind: "run", length: 440, throwers: 1 },
+      { kind: "gap", width: 200 },
+      // No snowman here: the boss fight starts on this stretch.
+      { kind: "run", length: 300, gifts: 3 },
+    ],
+    spawns: [
+      { kind: "power-up", powerUp: "shield", x: 6267, y: GROUND_TOP - 190 },
+      { kind: "toy-soldier", x: 3260, patrol: 40 },
     ],
   },
 ];

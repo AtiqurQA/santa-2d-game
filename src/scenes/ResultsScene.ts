@@ -108,16 +108,25 @@ export class ResultsScene extends Phaser.Scene {
 
     text(x + 24, y + 18, "YOUR RUN", 14, "#9cd6c2").setFontStyle("bold");
 
+    // Rows shrink to fit, so the breakdown below always starts at the same place.
+    const rowStep = Math.min(56, 180 / this.summary.levels.length);
+    const compact = rowStep < 50;
     this.summary.levels.forEach((level, index) => {
-      const rowY = y + 56 + index * 56;
-      text(x + 24, rowY, `${index + 1}. ${level.name}`, 16, INK);
+      const rowY = y + (compact ? 50 : 56) + index * rowStep;
+      text(x + 24, rowY, `${index + 1}. ${level.name}`, compact ? 15 : 16, INK);
       let detail: string;
       if (level.gifts !== null) detail = `${level.gifts} / ${level.total} gifts`;
       else if (index === this.reached) detail = "didn't finish";
       else detail = "not reached";
-      text(x + 44, rowY + 22, detail, 13, MUTED);
+      text(x + 44, rowY + (compact ? 17 : 22), detail, compact ? 12 : 13, MUTED);
 
-      const starText = text(x + width - 26, rowY + 4, stars(level.stars), 26, level.gifts === null ? "#c9c2ad" : GOLD)
+      const starText = text(
+        x + width - 26,
+        rowY + (compact ? 2 : 4),
+        stars(level.stars),
+        compact ? 22 : 26,
+        level.gifts === null ? "#c9c2ad" : GOLD,
+      )
         .setOrigin(1, 0)
         .setScale(0);
       this.tweens.add({
@@ -146,7 +155,7 @@ export class ResultsScene extends Phaser.Scene {
       targets: counter,
       value: this.summary.score,
       duration: 1400,
-      delay: 1300,
+      delay: 700 + this.summary.levels.length * 200,
       ease: "Cubic.out",
       onUpdate: () => scoreText.setText(formatScore(Math.round(counter.value))),
     });
