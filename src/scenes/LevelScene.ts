@@ -74,11 +74,11 @@ const BOSS_BACKWARDS = -0.7;
 const MOVING_PLATFORM_SPEED = 40;
 
 const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: "monospace",
+  fontFamily: "Arial, Helvetica, sans-serif",
   fontSize: "16px",
-  color: "#fff8dc",
-  stroke: "#31566a",
-  strokeThickness: 4,
+  color: "#f5f7f2",
+  stroke: "#102b3b",
+  strokeThickness: 3,
 };
 
 export const RESULTS_KEY = "results";
@@ -524,17 +524,30 @@ export class LevelScene extends Phaser.Scene {
 
   private createPauseLayer(): Phaser.GameObjects.Container {
     const text = (y: number, value: string, size: number, color: string) =>
-      this.add.text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" }).setOrigin(0.5);
+      this.add
+        .text(0, y, value, {
+          fontFamily: "Arial, Helvetica, sans-serif",
+          fontSize: `${size}px`,
+          fontStyle: size > 22 ? "bold" : "normal",
+          color,
+          align: "center",
+        })
+        .setOrigin(0.5);
     return this.add
       .container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10, [
-        this.add.rectangle(0, 10, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.5),
-        this.add.rectangle(0, 0, 420, 240, 0xfff5d9).setStrokeStyle(5, 0x31566a),
-        text(-74, "PAUSED", 34, "#31566a").setFontStyle("bold"),
-        text(-22, "P / Esc   resume", 16, "#274c5b"),
-        text(6, "M   music on/off", 16, "#274c5b"),
-        text(34, "S   settings / accessibility", 16, "#274c5b"),
-        text(62, "Q   quit to title", 16, "#274c5b"),
-        text(98, "Tap ▶ to resume", 13, "#6a8592"),
+        this.add.rectangle(0, 10, VIEW_WIDTH, VIEW_HEIGHT, 0x06121d, 0.62),
+        this.add
+          .graphics()
+          .fillStyle(0x102e3e, 0.98)
+          .fillRoundedRect(-210, -120, 420, 240, 22)
+          .lineStyle(2, 0x8dd9c3, 0.72)
+          .strokeRoundedRect(-210, -120, 420, 240, 22),
+        text(-76, "PAUSED", 31, "#fff3d4"),
+        text(-30, "P / Esc    Resume", 15, "#e1eeec"),
+        text(-2, "M    Music on / off", 15, "#e1eeec"),
+        text(26, "S    Settings and accessibility", 15, "#e1eeec"),
+        text(54, "Q    Quit to title", 15, "#e1eeec"),
+        text(91, "Tap the play button to continue", 12, "#a9c5c6"),
       ])
       .setScrollFactor(0)
       .setDepth(50);
@@ -662,20 +675,32 @@ export class LevelScene extends Phaser.Scene {
 
   private showPanel(title: string, stars: number | null, lines: string[], prompt: string, action: () => void): void {
     const depth = 40;
-    this.add.rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x0b1d2b, 0.45).setOrigin(0).setScrollFactor(0).setDepth(depth);
+    this.add.rectangle(0, 0, VIEW_WIDTH, VIEW_HEIGHT, 0x06121d, 0.64).setOrigin(0).setScrollFactor(0).setDepth(depth);
     const card = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 10).setScrollFactor(0).setDepth(depth + 1);
     const text = (y: number, value: string, size: number, color: string) =>
       this.add
-        .text(0, y, value, { fontFamily: "monospace", fontSize: `${size}px`, color, align: "center" })
+        .text(0, y, value, {
+          fontFamily: "Arial, Helvetica, sans-serif",
+          fontSize: `${size}px`,
+          fontStyle: size >= 24 ? "bold" : "normal",
+          color,
+          align: "center",
+        })
         .setOrigin(0.5);
     const linesTop = stars === null ? -20 : 20;
     card.add([
-      this.add.rectangle(0, 0, 500, 250, 0xfff5d9).setStrokeStyle(5, 0xb6534b),
-      text(-82, title, 30, "#b6534b").setFontStyle("bold"),
-      ...(stars === null ? [] : [text(-30, "★".repeat(stars) + "☆".repeat(3 - stars), 34, "#e0a521")]),
-      ...lines.map((line, index) => text(linesTop + index * 26, line, 17, "#274c5b")),
-      text(84, prompt, 16, "#31566a"),
-      text(106, "Esc  title screen", 13, "#6a8592"),
+      this.add
+        .graphics()
+        .fillStyle(0x102e3e, 0.98)
+        .fillRoundedRect(-250, -125, 500, 250, 24)
+        .lineStyle(2, 0x8dd9c3, 0.78)
+        .strokeRoundedRect(-250, -125, 500, 250, 24),
+      this.add.graphics().fillStyle(0xffd166, 1).fillRoundedRect(-38, -109, 76, 5, 3),
+      text(-76, title, 28, "#fff3d4"),
+      ...(stars === null ? [] : [text(-30, "★".repeat(stars) + "☆".repeat(3 - stars), 32, "#ffd166")]),
+      ...lines.map((line, index) => text(linesTop + index * 26, line, 16, "#dce9e7")),
+      text(84, prompt, 15, "#ffd166"),
+      text(106, "Esc   title screen", 12, "#a9c5c6"),
     ]);
     card.setScale(0.7).setAlpha(0);
     this.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 320, ease: "Back.out" });
@@ -1478,9 +1503,7 @@ export class LevelScene extends Phaser.Scene {
     const hud = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(object: T) =>
       object.setScrollFactor(0).setDepth(20);
 
-    // HUD pill layout — matches Figma page 02 spec:
-    //   display: inline-flex; padding: 10 20 10 16; align-items: center; gap: 16
-    // Pill backgrounds improve contrast on L2 peach / L3–L5 dark skies.
+    // Rounded HUD pills preserve contrast across the bright and dark level themes.
     const PILL_X = 10;
     const PAD_L = 16;
     const PAD_R = 20;
@@ -1494,8 +1517,10 @@ export class LevelScene extends Phaser.Scene {
         .graphics()
         .setScrollFactor(0)
         .setDepth(19)
-        .fillStyle(0x000000, 0.45)
-        .fillRoundedRect(x, y, w, h, 14);
+        .fillStyle(0x102b3b, 0.82)
+        .fillRoundedRect(x, y, w, h, 14)
+        .lineStyle(1, 0xd5f6e2, 0.24)
+        .strokeRoundedRect(x, y, w, h, 14);
 
     // --- Gift pill: [ icon ] 16 [ text ]
     const giftIconX = PILL_X + PAD_L + GIFT_ICON_W / 2; // centre of icon (Phaser default origin 0.5)
@@ -1543,13 +1568,14 @@ export class LevelScene extends Phaser.Scene {
         .setOrigin(0, 0.5),
     );
 
+    pill(VIEW_WIDTH / 2 - 136, 10, 272, 30);
     hud(
       this.add
         .text(VIEW_WIDTH / 2, 24, `LEVEL ${this.levelIndex + 1} · ${this.def.name.toUpperCase()}`, HUD_STYLE)
         .setOrigin(0.5),
     );
-    hud(this.add.rectangle(VIEW_WIDTH / 2, 48, 200, 8, 0x31566a).setStrokeStyle(2, 0xfff8dc));
-    this.progressFill = hud(this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 4, 0xffd34f).setOrigin(0, 0.5));
+    hud(this.add.rectangle(VIEW_WIDTH / 2, 48, 200, 7, 0x173b4a).setStrokeStyle(1, 0xc3e6dc));
+    this.progressFill = hud(this.add.rectangle(VIEW_WIDTH / 2 - 98, 48, 0, 3, 0xffd166).setOrigin(0, 0.5));
 
     if (this.boss) {
       this.bossHealthLabel = hud(

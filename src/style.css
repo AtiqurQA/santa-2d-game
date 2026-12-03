@@ -1,13 +1,13 @@
 :root {
-  font-family: "Trebuchet MS", Arial, sans-serif;
-  color: #fff9e9;
-  background: #193b50;
+  font-family: "Avenir Next", ui-rounded, system-ui, -apple-system, sans-serif;
+  color: #f3f8f6;
+  background: #0a1c29;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
-  font-weight: 600;
+  font-weight: 450;
 }
 
 * {
@@ -19,17 +19,16 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(circle at 12% 18%, #e8f4dc99 0 1px, transparent 2px),
-    radial-gradient(circle at 82% 32%, #e8f4dc88 0 1px, transparent 2px),
-    radial-gradient(circle at 68% 12%, #e8f4dc88 0 1px, transparent 2px),
-    radial-gradient(ellipse at 50% 0, #32634c 0, transparent 62%),
-    #17382f;
+    radial-gradient(ellipse at 50% -18%, #387b6b 0, transparent 48%),
+    radial-gradient(ellipse at 8% 72%, #214c58aa 0, transparent 38%),
+    radial-gradient(ellipse at 96% 58%, #563d5a77 0, transparent 34%),
+    #0a1c29;
 }
 
 #app {
-  width: min(100% - 32px, 1120px);
+  width: min(calc(100% - 40px), 1180px);
   margin: 0 auto;
-  padding: clamp(24px, 5vh, 52px) 0 24px;
+  padding: clamp(24px, 5vh, 52px) 0 28px;
 }
 
 .game-heading {
@@ -37,55 +36,59 @@ body {
   text-align: center;
 }
 
-.game-heading::before {
-  display: block;
-  width: min(440px, 72%);
-  height: 18px;
-  margin: 0 auto 10px;
-  border-top: 1px solid #6c9a70;
-  background:
-    radial-gradient(circle at 10px 10px, #e55550 0 4px, transparent 4.5px),
-    radial-gradient(circle at 30px 10px, #f3d37e 0 4px, transparent 4.5px),
-    radial-gradient(circle at 50px 10px, #65b77c 0 4px, transparent 4.5px);
-  background-size: 60px 18px;
-  background-repeat: repeat-x;
-  content: "";
-}
-
 .eyebrow {
-  margin: 0 0 2px;
-  color: #e7d59e;
-  font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  padding: 6px 12px;
+  border: 1px solid #ffffff26;
+  border-radius: 999px;
+  background: #ffffff0d;
+  color: #b7ddd0;
+  font-size: 11px;
+  font-weight: 750;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
+.eyebrow::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 12px #ffd166aa;
+  content: "";
+}
+
 h1 {
   margin: 0;
-  color: #fff0c8;
-  font-size: clamp(30px, 6vw, 46px);
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  text-shadow: 0 3px 0 #a94342, 0 6px 0 #355d43;
+  color: #fff3d4;
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 850;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  text-shadow: 0 5px 28px #f4bc4a33;
 }
 
 main {
   overflow: hidden;
-  border: 5px solid #efd27f;
-  border-radius: 10px;
-  background: #9bd5ed;
+  padding: 8px;
+  border: 1px solid #d5f6e228;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #163849, #102634 62%, #182b3a);
   box-shadow:
-    0 0 0 4px #356347,
-    0 9px 0 #913c43,
-    0 20px 44px #0b211c99;
+    0 28px 80px #020b13aa,
+    inset 0 1px 0 #ffffff17;
 }
 
 #game {
   width: 100%;
   aspect-ratio: 16 / 9;
-  /* `pinch-zoom` preserves browser magnification for low-vision users (WCAG 1.4.4)
-     while blocking single-finger pan/double-tap gestures that would conflict with tap-to-jump. */
+  overflow: hidden;
+  border-radius: 16px;
+  background: #a9ddf2;
+  /* Keep browser zoom available while preventing gestures from interrupting play. */
   touch-action: pinch-zoom;
 }
 
@@ -108,64 +111,83 @@ main {
 }
 
 .controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px clamp(18px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
   margin: 0;
-  padding: 14px 12px;
-  border-top: 3px solid #3c7950;
-  color: #294d3a;
-  background: #fff4d8;
-  font-size: 13px;
+  padding: 14px 6px 6px;
+  color: #e2eeed;
+  font-size: 12px;
 }
 
 .controls span {
   display: flex;
+  min-width: 0;
+  min-height: 38px;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  white-space: nowrap;
+  padding: 7px 10px;
+  border: 1px solid #d5f6e21a;
+  border-radius: 11px;
+  background: #071a25aa;
+  line-height: 1.4;
 }
 
 kbd {
   min-width: 22px;
-  padding: 2px 5px;
-  border: 1px solid #d5c795;
-  border-radius: 4px;
-  background: #ffffff;
-  box-shadow: 0 2px 0 #d5c795;
-  color: #315c40;
-  font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 3px 6px;
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+  background: linear-gradient(#294553, #1a3442);
+  box-shadow: 0 2px 0 #07141c;
+  color: #ffe3a2;
+  font: 650 10px ui-monospace, SFMono-Regular, Menlo, monospace;
   text-align: center;
 }
 
 footer {
   margin-top: 20px;
-  color: #e7d59e;
-  font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.12em;
+  color: #91b6b4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
   text-align: center;
   text-transform: uppercase;
 }
 
 @media (max-width: 600px) {
   #app {
-    width: min(100% - 18px, 1120px);
+    width: min(calc(100% - 18px), 1180px);
+    padding-top: 20px;
   }
 
   main {
-    border-width: 3px;
+    padding: 5px;
+    border-radius: 16px;
+  }
+
+  #game {
+    border-radius: 11px;
+  }
+
+  .game-heading {
+    margin-bottom: 14px;
   }
 
   .controls {
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    padding: 10px 6px;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 10px 3px 3px;
     font-size: 11px;
   }
 
-  kbd {
-    min-width: 19px;
-    padding-inline: 3px;
+  .controls span {
+    min-height: 34px;
+    padding: 6px 8px;
+  }
+
+  footer {
+    margin-top: 14px;
   }
 }

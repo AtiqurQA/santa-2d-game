@@ -17,6 +17,8 @@ interface Row {
   change(delta: 1 | -1): void;
 }
 
+const UI_FONT = "Arial, Helvetica, sans-serif";
+
 /**
  * Keyboard-navigable settings screen.
  *
@@ -27,7 +29,7 @@ interface Row {
 export class SettingsScene extends Phaser.Scene {
   private cursor = 0;
   private rows: Row[] = [];
-  private rowTexts: Phaser.GameObjects.Text[] = [];
+  private rowObjects: Phaser.GameObjects.GameObject[] = [];
   private returnTo: "Title" | "Level" = "Title";
   private returnData: Record<string, unknown> = {};
   private rebindingAction: ActionKey | null = null;
@@ -43,21 +45,26 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor("#123043");
+    this.cameras.main.setBackgroundColor("#0a1c29");
     this.add
-      .text(VIEW_WIDTH / 2, 50, "SETTINGS", {
-        fontFamily: "monospace",
-        fontSize: "32px",
-        color: "#fff8dc",
-        stroke: "#b6534b",
-        strokeThickness: 6,
+      .graphics()
+      .fillStyle(0x102d3c, 0.96)
+      .fillRoundedRect(120, 25, 720, 440, 24)
+      .lineStyle(2, 0x8dd9c3, 0.55)
+      .strokeRoundedRect(120, 25, 720, 440, 24);
+    this.add
+      .text(VIEW_WIDTH / 2, 50, "GAME SETTINGS", {
+        fontFamily: UI_FONT,
+        fontSize: "27px",
+        fontStyle: "bold",
+        color: "#fff3d4",
       })
       .setOrigin(0.5);
     this.add
       .text(VIEW_WIDTH / 2, 90, "↑ ↓ to navigate · ← → to change · B or Backspace to go back", {
-        fontFamily: "monospace",
+        fontFamily: UI_FONT,
         fontSize: "13px",
-        color: "#b9c7d0",
+        color: "#b9d1d0",
       })
       .setOrigin(0.5);
 
@@ -70,9 +77,9 @@ export class SettingsScene extends Phaser.Scene {
         VIEW_HEIGHT - 50,
         "Colour-blind + reduced-motion changes take effect on next level start\n(or press Shift+R mid-level to restart with new settings)",
         {
-          fontFamily: "monospace",
+          fontFamily: UI_FONT,
           fontSize: "12px",
-          color: "#ffd34f",
+          color: "#b9d1d0",
           align: "center",
           lineSpacing: 4,
         },
@@ -85,9 +92,9 @@ export class SettingsScene extends Phaser.Scene {
 
     this.rebindHint = this.add
       .text(VIEW_WIDTH / 2, VIEW_HEIGHT - 100, "", {
-        fontFamily: "monospace",
+        fontFamily: UI_FONT,
         fontSize: "13px",
-        color: "#6fd3ff",
+        color: "#ffd166",
       })
       .setOrigin(0.5);
   }
@@ -152,21 +159,40 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private renderRows(): void {
-    for (const t of this.rowTexts) t.destroy();
-    this.rowTexts = [];
+    for (const object of this.rowObjects) object.destroy();
+    this.rowObjects = [];
     const startY = 140;
     this.rows.forEach((row, index) => {
       const selected = index === this.cursor;
-      const text = this.add
-        .text(VIEW_WIDTH / 2, startY + index * 28, `${row.label.padEnd(26, " ")}${row.value()}`, {
-          fontFamily: "monospace",
-          fontSize: "16px",
-          color: selected ? "#ffd34f" : "#fff8dc",
-          backgroundColor: selected ? "#1d4b63" : undefined,
-          padding: { x: 10, y: 4 },
-        })
-        .setOrigin(0.5);
-      this.rowTexts.push(text);
+      const y = startY + index * 28;
+      this.rowObjects.push(
+        this.add
+          .graphics()
+          .fillStyle(selected ? 0x286879 : 0x173b4a, selected ? 1 : 0.58)
+          .fillRoundedRect(178, y - 12, 604, 24, 9)
+          .lineStyle(1, selected ? 0xffd166 : 0xa9d9d0, selected ? 0.9 : 0.12)
+          .strokeRoundedRect(178, y - 12, 604, 24, 9),
+      );
+      this.rowObjects.push(
+        this.add
+          .text(198, y, row.label, {
+            fontFamily: UI_FONT,
+            fontSize: "14px",
+            fontStyle: selected ? "bold" : "normal",
+            color: selected ? "#fff6df" : "#d0e0df",
+          })
+          .setOrigin(0, 0.5),
+      );
+      this.rowObjects.push(
+        this.add
+          .text(762, y, row.value(), {
+            fontFamily: UI_FONT,
+            fontSize: "14px",
+            fontStyle: "bold",
+            color: selected ? "#ffd166" : "#9bc5c2",
+          })
+          .setOrigin(1, 0.5),
+      );
     });
   }
 
