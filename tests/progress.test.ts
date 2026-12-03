@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LEVELS } from "../src/levels";
 import { POINTS, starsFor, summarizeRun } from "../src/progress";
 
 describe("starsFor", () => {
@@ -17,7 +18,7 @@ describe("summarizeRun", () => {
   it("leaves unfinished levels empty and excludes completion bonuses", () => {
     const summary = summarizeRun([2], 3, false);
 
-    expect(summary.levels.map((level) => level.gifts)).toEqual([2, null, null]);
+    expect(summary.levels.map((level) => level.gifts)).toEqual([2, ...LEVELS.slice(1).map(() => null)]);
     expect(summary.gifts).toBe(2);
     expect(summary.livesLeft).toBe(0);
     expect(summary.score).toBe(2 * POINTS.gift + summary.stars * POINTS.star);

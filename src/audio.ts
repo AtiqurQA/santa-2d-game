@@ -43,6 +43,8 @@ function bassLine(text: string): Note[] {
 const DECK_LINE =
   "C5/1.5 Bb4/0.5 A4/1 G4/1 | F4/1 G4/1 A4/1 F4/1 | G4/0.5 A4/0.5 Bb4/0.5 G4/0.5 A4/1.5 G4/0.5 | F4/1 E4/1 F4/2";
 
+const WENCESLAS_LINE = "G4/1 G4/1 G4/1 A4/1 | G4/1 G4/1 D4/2 | E4/1 D4/1 E4/1 F#4/1 | G4/2 G4/2";
+
 const SONGS = {
   jingle: {
     bpm: 176,
@@ -83,6 +85,39 @@ const SONGS = {
       E5/1 E5/0.5 F5/0.5 E5/0.5 D5/0.5 | C5/1 A4/1 G4/0.5 G4/0.5 |
       A4/1 D5/1 B4/1 | C5/2`),
     bass: bassLine("C3/1 C3/3 F2/3 D3/3 G2/3 E3/3 A2/3 F2/1 G2/2 C3/2"),
+  },
+  // Good King Wenceslas (Piae Cantiones, 1582).
+  wenceslas: {
+    bpm: 150,
+    leadShift: 12,
+    beatsPerBar: 4,
+    melody: seq(`
+      ${WENCESLAS_LINE} | ${WENCESLAS_LINE} |
+      D5/1 C5/1 B4/1 A4/1 | B4/1 A4/1 G4/2 | E4/1 D4/1 E4/1 F#4/1 | G4/2 G4/2 |
+      D4/1 D4/1 E4/1 F#4/1 | G4/1 G4/1 A4/2 | D5/1 C5/1 B4/1 A4/1 | G4/2 C5/2 | G4/4`),
+    bass: bassLine(`
+      G2/4 G2/2 D3/2 C3/2 D3/2 G2/4
+      G2/4 G2/2 D3/2 C3/2 D3/2 G2/4
+      G2/2 D3/2 G2/4 C3/2 D3/2 G2/4
+      D3/4 G2/2 D3/2 G2/2 D3/2 G2/2 C3/2 G2/4`),
+  },
+  // Joy to the World (Lowell Mason's "Antioch", 1839), for the final level and the Snow King.
+  joy: {
+    bpm: 132,
+    leadShift: 12,
+    beatsPerBar: 2,
+    melody: seq(`
+      D5/1 C#5/0.75 B4/0.25 | A4/1.5 G4/0.5 | F#4/1 E4/1 | D4/1.5 A4/0.5 |
+      B4/1.5 B4/0.5 | C#5/1.5 C#5/0.5 | D5/1.5 D5/0.5 |
+      D5/0.5 C#5/0.5 B4/0.5 A4/0.5 | A4/0.75 G4/0.25 F#4/0.5 D5/0.5 |
+      D5/0.5 C#5/0.5 B4/0.5 A4/0.5 | A4/0.75 G4/0.25 F#4/0.5 F#4/0.5 |
+      F#4/0.5 F#4/0.5 F#4/0.5 F#4/0.25 G4/0.25 | A4/1.5 G4/0.25 F#4/0.25 |
+      E4/0.5 E4/0.5 E4/0.5 E4/0.25 F#4/0.25 | G4/1.5 F#4/0.25 E4/0.25 |
+      D4/0.5 D5/1 B4/0.5 | A4/0.75 G4/0.25 F#4/0.5 G4/0.5 | F#4/1 E4/1 | D4/2`),
+    bass: bassLine(`
+      D3/2 D3/2 G2/1 A2/1 D3/2 G2/2 A2/2 D3/2
+      D3/2 A2/1 D3/1 D3/2 A2/1 D3/1
+      D3/2 D3/2 A2/2 A2/2 D3/1 G2/1 D3/1 A2/1 A2/2 D3/2`),
   },
 } satisfies Record<string, Song>;
 

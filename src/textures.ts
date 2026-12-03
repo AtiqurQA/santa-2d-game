@@ -676,6 +676,50 @@ export function createTextures(scene: Phaser.Scene): void {
     g.fillRect(2, 16, 8, 4);
   });
 
+  // Candy Cane Lane: a gingerbread house with icing on the roof and gumdrops.
+  bake(scene, "gingerbread", 84, 84, (g) => {
+    g.fillStyle(0xa8642f);
+    g.fillRect(10, 40, 64, 44);
+    g.fillTriangle(4, 42, 42, 8, 80, 42);
+    g.fillStyle(0xfff7f2);
+    g.fillRect(4, 40, 76, 5);
+    for (let x = 8; x < 78; x += 10) g.fillRect(x, 45, 5, 4);
+    g.fillTriangle(30, 22, 42, 10, 54, 22);
+    g.fillStyle(0x7a4520);
+    g.fillRect(34, 60, 16, 24);
+    g.fillStyle(0xfff7f2);
+    g.fillRect(16, 54, 12, 12);
+    g.fillRect(56, 54, 12, 12);
+    g.fillStyle(0xffd34f);
+    g.fillRect(18, 56, 8, 8);
+    g.fillRect(58, 56, 8, 8);
+    const gumdrops = [0xd6334a, 0x2f9e6b, 0x3f7fd6, 0xffd34f, 0x8f5bd6];
+    gumdrops.forEach((color, i) => {
+      g.fillStyle(color);
+      g.fillRect(14 + i * 13, 32 - Math.abs(i - 2) * 8, 6, 5);
+    });
+    g.fillStyle(0xd6334a);
+    g.fillRect(44, 70, 3, 3);
+  });
+
+  // The Snow King's Ice Palace: a cluster of glowing ice crystals.
+  bake(scene, "ice-crystal", 48, 96, (g) => {
+    g.fillStyle(0x9be8ff, 0.25);
+    g.fillCircle(24, 52, 22);
+    const spire = (cx: number, top: number, half: number, color: number) => {
+      g.fillStyle(color);
+      g.fillTriangle(cx - half, 96, cx, top, cx + half, 96);
+      g.fillStyle(0xf4fbff, 0.7);
+      g.fillTriangle(cx - half / 3, 92, cx, top + 10, cx, 92);
+    };
+    spire(12, 44, 9, 0x7cc8e8);
+    spire(36, 36, 10, 0x6fb6e0);
+    spire(24, 4, 12, 0xa8e4f7);
+    g.fillStyle(0xffffff);
+    g.fillRect(23, 16, 2, 2);
+    g.fillRect(35, 50, 2, 2);
+  });
+
   // Parallax layers are drawn in pale neutral tones so each level can tint them.
   bake(scene, "mountains", 512, 200, (g) => {
     const peaks: [number, number, number][] = [

@@ -83,6 +83,11 @@ const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
 
 export const RESULTS_KEY = "results";
 export const LIVES_KEY = "lives";
+/**
+ * Lives count down the hearts: at 0 hearts the elf is on its last life and still
+ * gets a retry. Dying on the last life ends the run and stores this value.
+ */
+export const RUN_OVER_LIVES = -1;
 const ENEMY_HITS_KEY = "enemy-hits";
 
 /** Resets the run: full lives and no gifts recorded. */
@@ -571,7 +576,14 @@ export class LevelScene extends Phaser.Scene {
     this.enemyHitsText.setText(`HITS ${this.enemyHits}/3`);
     if (!frozenByEnemy) audio.sfx("hurt");
     this.showCaption("[hurt]");
-    announce(`Life lost. ${Math.max(0, this.lives - 1)} lives remaining.`);
+    const lastLife = this.lives <= 0;
+    announce(
+      lastLife
+        ? "Out of lives. Game over."
+        : this.lives === 1
+          ? "Life lost. No hearts left: this is your last life."
+          : `Life lost. ${this.lives - 1} lives remaining.`,
+    );
     this.cameras.main.stopFollow();
     const reduceMotion = getSettings().reducedMotion;
     if (!reduceMotion) this.cameras.main.shake(220, 0.008); // a11y #5
@@ -586,6 +598,13 @@ export class LevelScene extends Phaser.Scene {
       this.tweens.add({ targets: this.elf.sprite, angle: -200, duration: 900 });
     }
 
+    if (lastLife) {
+      this.lives = RUN_OVER_LIVES;
+      this.registry.set(LIVES_KEY, this.lives);
+      this.time.delayedCall(1000, () => this.showGameOver());
+      return;
+    }
+
     this.lives -= 1;
     this.registry.set(LIVES_KEY, this.lives);
     const lost = this.hearts[this.lives];
@@ -594,17 +613,9 @@ export class LevelScene extends Phaser.Scene {
       lost.setTint(0x31566a).setAlpha(0.6);
     }
 
-    if (this.lives <= 0) {
-      this.time.delayedCall(1000, () => this.showGameOver());
-      return;
-    }
-
-    const message = frozenByEnemy
-      ? "Frozen solid!"
-      : this.lives === 1
-        ? "Last life!"
-        : `${this.lives} lives left`;
-    this.banner(message, 0.9);
+    const livesMessage =
+      this.lives === 0 ? "Last life!" : this.lives === 1 ? "1 life left" : `${this.lives} lives left`;
+    this.banner(frozenByEnemy ? `Frozen solid! ${livesMessage}` : livesMessage, 0.9);
     this.time.delayedCall(1100, () =>
       this.fadeTo(() => this.scene.restart({ level: this.levelIndex, checkpointX: this.checkpointX })),
     );
@@ -1469,7 +1480,7 @@ export class LevelScene extends Phaser.Scene {
 
     // HUD pill layout — matches Figma page 02 spec:
     //   display: inline-flex; padding: 10 20 10 16; align-items: center; gap: 16
-    // Pill backgrounds improve contrast on L2 peach / L3 dark sky.
+    // Pill backgrounds improve contrast on L2 peach / L3–L5 dark skies.
     const PILL_X = 10;
     const PAD_L = 16;
     const PAD_R = 20;
@@ -1508,6 +1519,23 @@ export class LevelScene extends Phaser.Scene {
       const heart = hud(this.add.image(heart0X + index * (HEART_W + HEART_GAP), 60, "heart"));
       if (index >= this.lives) heart.setTint(0x31566a).setAlpha(0.6);
       this.hearts.push(heart);
+    }
+    // No hearts left: one more try before game over.
+    if (this.lives === 0) {
+      const warning = hud(
+        this.add
+          .text(PILL_X, 90, "LAST LIFE!", {
+            ...HUD_STYLE,
+            fontSize: "13px",
+            color: "#fff5d9",
+            backgroundColor: "#b6343f",
+            padding: { x: 8, y: 4 },
+          })
+          .setOrigin(0, 0.5),
+      );
+      if (!getSettings().reducedMotion) {
+        this.tweens.add({ targets: warning, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
+      }
     }
     this.enemyHitsText = hud(
       this.add

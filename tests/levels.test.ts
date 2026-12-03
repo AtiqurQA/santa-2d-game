@@ -126,6 +126,30 @@ describe("enemy placement safety", () => {
   });
 });
 
+describe("level line-up", () => {
+  it("has five levels, each faster than the last, with the Snow King only at the end", () => {
+    expect(LEVELS.length).toBe(5);
+    expect(LEVELS.every((level, index) => index === 0 || level.runSpeed > LEVELS[index - 1].runSpeed)).toBe(true);
+    expect(LEVELS.map((level) => !!level.boss)).toEqual([false, false, false, false, true]);
+    expect(buildLevel(LEVELS[LEVELS.length - 1]).bossX).toBeGreaterThan(0);
+  });
+
+  it("gives every level its own carol", () => {
+    expect(new Set(LEVELS.map((level) => level.song)).size).toBe(LEVELS.length);
+  });
+
+  it("keeps every gap within a full jump at the level's speed", () => {
+    for (const level of LEVELS) {
+      const reach = jumpReach(level.runSpeed);
+      for (const chunk of level.chunks) {
+        if (chunk.kind === "gap") expect(chunk.width).toBeLessThan(reach - 40);
+        // An island is two gaps either side of a 140px platform.
+        if (chunk.kind === "island") expect((chunk.width - 140) / 2).toBeLessThan(reach - 40);
+      }
+    }
+  });
+});
+
 describe("jump reach", () => {
   it("increases with run speed", () => {
     const slow = jumpReach(180);
