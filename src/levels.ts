@@ -12,6 +12,12 @@ export interface Theme {
   pitColor: number;
   /** Texture keys placed along the flat stretches, cycled in order. */
   decor: string[];
+  /**
+   * Optional URL to a painterly backdrop image (relative to /public). When set,
+   * createBackdrop() loads this image and uses it INSTEAD of the procedural
+   * sky + mountains + treeline parallax layers. Currently only L1.
+   */
+  painterlyBackdrop?: string;
 }
 
 /**
@@ -106,6 +112,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x9ec8b6,
       pitColor: 0x2d4f66,
       decor: ["house", "tree", "lamp", "house", "snowman", "tree"],
+      painterlyBackdrop: "/backdrops/l1-painterly.png",
     },
     chunks: [
       { kind: "run", length: 600, gifts: 3 },

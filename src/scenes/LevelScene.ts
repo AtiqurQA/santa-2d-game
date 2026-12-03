@@ -234,6 +234,16 @@ export class LevelScene extends Phaser.Scene {
     this.knockback = 0;
   }
 
+  preload(): void {
+    // Load the painterly backdrop image if the current level has one (feature/painterly-backgrounds).
+    // Phaser's loader is idempotent — safe to call every scene start.
+    const backdrop = this.def?.theme.painterlyBackdrop;
+    if (backdrop) {
+      const key = `backdrop-painterly-${this.levelIndex}`;
+      if (!this.textures.exists(key)) this.load.image(key, backdrop);
+    }
+  }
+
   create(): void {
     // Phaser keeps the clock and physics paused across restarts, so leaving a paused
     // game (Q / Esc) would otherwise freeze the next run before "GO!".
