@@ -13,9 +13,10 @@ export interface Theme {
   /** Texture keys placed along the flat stretches, cycled in order. */
   decor: string[];
   /**
-   * Optional URL to a painterly backdrop image (relative to /public). When set,
+   * Optional painterly backdrop image in /public, as a relative path with no leading
+   * "/" (e.g. "backdrops/l1-painterly.png") so it also loads on GitHub Pages. When set,
    * createBackdrop() loads this image and uses it INSTEAD of the procedural
-   * sky + mountains + treeline parallax layers. Currently only L1.
+   * sky + mountains + treeline parallax layers.
    */
   painterlyBackdrop?: string;
 }
@@ -112,7 +113,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x9ec8b6,
       pitColor: 0x2d4f66,
       decor: ["house", "tree", "lamp", "house", "snowman", "tree"],
-      painterlyBackdrop: "/backdrops/l1-painterly.png",
+      painterlyBackdrop: "backdrops/l1-painterly.png",
     },
     chunks: [
       { kind: "run", length: 600, gifts: 3 },
@@ -156,7 +157,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x3d6e59,
       pitColor: 0x23384f,
       decor: ["tree", "tree-big", "tree", "snowman", "tree-big"],
-      painterlyBackdrop: "/backdrops/l2-painterly.png",
+      painterlyBackdrop: "backdrops/l2-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
@@ -204,7 +205,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x22385e,
       pitColor: 0x0b1428,
       decor: ["candy", "tree-lights", "lamp", "candy", "snowman", "tree-lights"],
-      painterlyBackdrop: "/backdrops/l3-painterly.png",
+      painterlyBackdrop: "backdrops/l3-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },
@@ -252,7 +253,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x463a6a,
       pitColor: 0x261c3f,
       decor: ["gingerbread", "candy", "tree-lights", "lamp", "candy", "gingerbread"],
-      painterlyBackdrop: "/backdrops/l4-painterly.png",
+      painterlyBackdrop: "backdrops/l4-painterly.png",
     },
     // A clear step up from level 3: more pits and spikes, three moving platforms,
     // three toy soldiers and snowball throwers, with a cocoa and a dash to help.
@@ -309,7 +310,7 @@ export const LEVELS: LevelDef[] = [
       treeTint: 0x27325f,
       pitColor: 0x060a1c,
       decor: ["ice-crystal", "lamp", "ice-crystal", "tree-lights", "ice-crystal"],
-      painterlyBackdrop: "/backdrops/l5-painterly.png",
+      painterlyBackdrop: "backdrops/l5-painterly.png",
     },
     chunks: [
       { kind: "run", length: 500, gifts: 2 },

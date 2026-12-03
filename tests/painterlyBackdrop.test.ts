@@ -21,7 +21,15 @@ describe("painterlyTextureKey", () => {
 describe("level painterly backdrops", () => {
   it("every shipping level has a painterlyBackdrop set", () => {
     for (const level of LEVELS) {
-      expect(level.theme.painterlyBackdrop, `${level.name}`).toMatch(/\/backdrops\/.*-painterly\.png$/);
+      expect(level.theme.painterlyBackdrop, `${level.name}`).toMatch(/backdrops\/.*-painterly\.png$/);
+    }
+  });
+
+  it("uses relative paths so the images load on GitHub Pages", () => {
+    // The live site is served from /santa-2d-game/, so "/backdrops/..." would point
+    // at the domain root and 404 (the game then silently falls back to pixel art).
+    for (const level of LEVELS) {
+      expect(level.theme.painterlyBackdrop?.startsWith("/"), `${level.name}`).toBe(false);
     }
   });
 

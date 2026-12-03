@@ -12,7 +12,8 @@ import { GIFT_KEYS, REINDEER_FRAMES, createTextures } from "../textures";
  * flies across a celebratory sky. Falls through to the pixel path if the
  * painterly PNG isn't loaded for some reason.
  */
-const ENDING_BACKDROP_URL = "/backdrops/ending-painterly.png";
+// Relative (no leading "/") so it resolves inside the GitHub Pages subfolder.
+const ENDING_BACKDROP_URL = "backdrops/ending-painterly.png";
 const ENDING_THEME: Theme = {
   ...LEVELS[LEVELS.length - 1].theme,
   // Warmer procedural fallback (deep twilight → warm pink) so even without the
